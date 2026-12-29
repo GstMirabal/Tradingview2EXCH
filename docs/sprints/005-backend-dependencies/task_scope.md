@@ -78,3 +78,14 @@ Audited: `git diff 1b64791..aacbcf0`. `check_task_scope.py --current-sprint` exi
 | R17: the D5 check still cannot discriminate | S3 | D5 cites the lines |
 
 **Round result**: opened R13 S2, R14 S2, R15 S3, R16 S3, R17 S3; highest S2; next round 3
+
+### Round 3
+
+Audited: `git diff aacbcf0..16898a1`. `check_task_scope.py --current-sprint` exit 0;
+`check_sprint_refs.py --current-sprint` exit 0 (skipped: sprint 5 predates 59).
+
+| Finding | Severity | Resolution in the plan |
+| :--- | :--- | :--- |
+| R18: the D5 check (`sed`) exits 0 whatever the lines contain | S3 | Open; the human decides at Phase 5: apply, or carry to Phase 7 as `RECORD` |
+
+**Round result**: opened R18 S3; highest S3; next human approval
