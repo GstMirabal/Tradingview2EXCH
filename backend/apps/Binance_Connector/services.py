@@ -15,6 +15,11 @@ logger = logging.getLogger('project')
 # whenever they arrive with a 4xx status, exactly like an outright refusal.
 UNKNOWN_OUTCOME_CODES = frozenset({-1000, -1006, -1007})
 HTTP_REQUEST_TIMEOUT = 408
+
+# Seconds to wait for Binance. The SDK waits forever by default, and gunicorn
+# kills a worker after 30 s, before the failure could be recorded.
+REQUEST_TIMEOUT_SECONDS = 10
+
 UNKNOWN_OUTCOME_MESSAGE = 'Order outcome unknown; reconcile before resubmitting.'
 
 
@@ -66,7 +71,10 @@ class BinanceService:
                 logger.error('Binance API credentials missing.')
                 raise ValueError('Binance API credentials missing.')
             self._client = BinanceClient(
-                self.api_key, self.api_secret, base_url=self.base_url
+                self.api_key,
+                self.api_secret,
+                base_url=self.base_url,
+                timeout=REQUEST_TIMEOUT_SECONDS,
             )
         return self._client
 
@@ -75,7 +83,8 @@ class BinanceService:
     ) -> dict[str, Any]:
         """Execute a buy or sell order on Binance.
 
-        Uses `new_order_test` in DEBUG mode, and a real order in production.
+        Places a real order only when `settings.BINANCE_LIVE_TRADING` is true;
+        otherwise validates it with `new_order_test`, which never executes.
 
         Args:
             symbol: The trading pair symbol (e.g. 'BTCUSDT').

@@ -309,6 +309,12 @@ class BinanceServiceTests(TestCase):
         self.assertEqual(response, {'msg': 'ok'})
         mock_new_order.assert_called_once()
 
+    def test_client_timeout_is_shorter_than_the_worker_timeout(self) -> None:
+        """Without one, gunicorn kills the worker at 30 s and nothing is recorded."""
+        timeout = self.service.client.timeout
+        self.assertIsNotNone(timeout)
+        self.assertLess(timeout, 30)
+
     def test_missing_credentials_raises_value_error(self) -> None:
         """Accessing the client without credentials fails fast."""
         self.service.api_key = None
