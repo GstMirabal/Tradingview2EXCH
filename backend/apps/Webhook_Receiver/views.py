@@ -45,14 +45,31 @@ def _find_alert(raw_order_id: object) -> Webhook | None:
     return Webhook.objects.filter(order_id=order_id).first()
 
 
+def _claim_retry(alert: Webhook) -> bool:
+    """Take the exclusive right to retry a REJECTED alert.
+
+    The conditional UPDATE is what makes a retry exclusive: of several requests
+    that read the same REJECTED row, only one can move it to PENDING.
+
+    Args:
+        alert: The row to claim.
+
+    Returns:
+        False when another request claimed it first.
+    """
+    claimed = Webhook.objects.filter(
+        pk=alert.pk, execution_status=Webhook.ExecutionStatus.REJECTED
+    ).update(execution_status=Webhook.ExecutionStatus.PENDING)
+    return claimed == 1
+
+
 def _persist_alert(
     serializer: WebhookSerializer, existing: Webhook | None
 ) -> Webhook | None:
     """Record the alert as PENDING, claiming the row first when it is a retry.
 
-    The conditional UPDATE is what makes a retry exclusive: of several requests
-    that read the same REJECTED row, only one can move it to PENDING. Claim and
-    save share a transaction, so a failed save leaves the alert retryable.
+    Claim and save share a transaction, so a failed save leaves the alert
+    retryable.
 
     Args:
         serializer: The already validated alert.
@@ -65,12 +82,8 @@ def _persist_alert(
         IntegrityError: If a concurrent request created the same `order_id`.
     """
     with transaction.atomic():
-        if existing:
-            claimed = Webhook.objects.filter(
-                pk=existing.pk, execution_status=Webhook.ExecutionStatus.REJECTED
-            ).update(execution_status=Webhook.ExecutionStatus.PENDING)
-            if not claimed:
-                return None
+        if existing and not _claim_retry(existing):
+            return None
         return serializer.save(execution_status=Webhook.ExecutionStatus.PENDING)
 
 
@@ -214,8 +227,8 @@ class WebhookReceivedView(APIView):
         ),
         responses={
             201: 'Webhook successfully processed and sent to exchange',
-            400: 'Bad Request (including a duplicate order_id)',
-            409: 'Duplicate order_id (concurrent race at the database level)',
+            400: 'Invalid payload, or order refused by the exchange',
+            409: 'Repeated order_id that is not retryable, or a lost race',
             500: 'Internal Server Error',
             504: 'Order outcome unknown; reconcile before resubmitting',
         },
@@ -231,12 +244,10 @@ class WebhookReceivedView(APIView):
             request: The incoming DRF request carrying the alert payload.
 
         Returns:
-            201 with the Binance response on success, 400 on invalid payload
-            (including a repeated `order_id` — `order_id`'s `unique=True`
-            gives every ModelSerializer an automatic uniqueness check, which
-            rejects a TradingView webhook retry before it ever reaches
-            Binance) or a refused order, 409 on a concurrent duplicate, 504
-            when the order may have executed, 500 on an unexpected failure.
+            201 with the Binance response on success; 400 on an invalid payload
+            or a refused order; 409 on a repeated `order_id` that is not
+            retryable, or when a concurrent request won the race for it; 504
+            when the order may have executed; 500 on an unexpected failure.
         """
         # A repeated order_id is usually TradingView redelivering an alert it
         # already sent, and refusing it is what stops a second real order. It
