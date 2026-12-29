@@ -8,6 +8,39 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ## [Unreleased]
 
+### Sprint #005 — Backend / Dependencies
+
+#### Security
+- **`Django` 6.0.8 carried 15 advisories**, one critical (SQL injection,
+  GHSA-c7wh-8726-4mmj). Raised to `6.0.11`. `0655231`
+- **`sqlparse` 0.6.0 carried one advisory** (GHSA-xmww-55xg-h3vc). Raised to
+  `0.6.1`. `d35de47`
+
+#### Fixed
+- **Two simultaneous retries of a rejected alert sent two orders.** Only one
+  request can now claim the retry; the other gets `409`. `9f0abb7`
+- **An order whose outcome was undetermined could be stored as `REJECTED`**, and
+  so be retried. It is stored as `UNKNOWN` and answered `504`. `958df82`, `a18eabf`
+- Calls to Binance had no time limit. Each address tried, and the answer, now get
+  10 seconds, and the gunicorn worker 120. `4e2e4eb`, `651ea77`
+- An order accepted by Binance was answered `500` when its status could not be
+  stored afterwards. `341eb1c`
+- `GET /binance-connector/status/` answers `503` when the exchange cannot be
+  reached (audit finding T-008). `2484971`, `a18eabf`
+- Malformed passphrases, bodies and `order_id` values answered `500`. `d8e429c`,
+  `eff89b8`
+- The admin described every `PENDING` alert as an order not yet sent. Migration
+  `0005` changes the label only. `665322e`
+- The test suite inherited `LIVE_TRADING` from `config.toml`. `140b880`
+
+#### Changed
+- The Docker image creates the `data/` directory as `appuser`. `90117bb`
+- CodeQL runs from a workflow on every pull request to `main`. `313cdd2`
+- `requests` pinned to `2.34.2`; eight runtime packages and three development
+  tools raised. `8df6cfa`, `abbeaeb`, `e82752e`
+- `JsonFormatter` imported from `pythonjsonlogger.json`. `4f80ac4`
+- `chore(deps): pin .agents to v4.46.0 #005` — from `v4.39.1`. `bddbb35`
+
 ## [0.1.0] - 2026-10-26
 
 First tagged release. Seals Sprints #001 through #004.
