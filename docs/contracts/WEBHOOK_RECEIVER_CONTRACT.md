@@ -88,7 +88,7 @@ what happened to the first attempt. Each alert carries an `execution_status`:
 
 | Status | Meaning | A repeated `order_id` is |
 | :--- | :--- | :--- |
-| `PENDING` | Received; the exchange call has not returned | Refused, `409` |
+| `PENDING` | Received; the exchange call has not returned, or its outcome could not be stored | Refused, `409` |
 | `EXECUTED` | The exchange accepted the order | Refused, `409` |
 | `REJECTED` | The exchange answered and refused it | **Accepted** — the order provably did not execute, so it is retried on the same row |
 | `UNKNOWN` | The call failed without proving non-execution | Refused, `409` |
@@ -98,8 +98,12 @@ exchange; the others get `409`. A retry with an invalid payload gets `400` and
 leaves the alert `REJECTED`.
 
 A failure counts as undetermined when it is a timeout, a lost connection, an
-HTTP 5xx or 408, or one of the Binance codes `-1000`, `-1006` and `-1007`. Calls
-to Binance give up after 10 seconds.
+HTTP 5xx or 408, or one of the Binance codes `-1000`, `-1006` and `-1007`. The
+time limits are in `BINANCE_CONNECTOR_CONTRACT.md`, *Service layer*.
+
+When the database cannot store the outcome, the response still reports it: a
+`201` then says the status could not be recorded. The alert stays `PENDING`,
+which blocks a resend, and the log carries the outcome.
 
 `UNKNOWN` is the case worth understanding. A timeout means the request may have
 reached Binance and filled, with only the response lost. Resending would risk a
