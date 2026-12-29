@@ -14,6 +14,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase
 
 import config.settings as settings_module
+import config.settings_test as settings_test_module
 
 BASE_CONFIG: dict[str, Any] = {
     'django_settings': {
@@ -118,3 +119,21 @@ class SettingsGuardsTests(SimpleTestCase):
             }
         )
         self.assertIs(settings_module.EMAIL_USE_TLS, False)  # noqa: FBT003
+
+
+class SuiteNeverTradesTests(SimpleTestCase):
+    """The test settings must not inherit live trading from config.toml."""
+
+    def tearDown(self) -> None:
+        """Reload both modules with the real config for the rest of the suite."""
+        importlib.reload(settings_module)
+        importlib.reload(settings_test_module)
+
+    def test_live_trading_is_off_whatever_config_toml_says(self) -> None:
+        """A developer's LIVE_TRADING = true must stop at the test settings."""
+        _reload_settings_with({'binance': {'LIVE_TRADING': True}})
+        self.assertIs(settings_module.BINANCE_LIVE_TRADING, True)  # noqa: FBT003
+
+        importlib.reload(settings_test_module)
+
+        self.assertIs(settings_test_module.BINANCE_LIVE_TRADING, False)  # noqa: FBT003
