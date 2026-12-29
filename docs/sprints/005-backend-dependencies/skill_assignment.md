@@ -23,6 +23,7 @@ Mode: **claude-code**, `delegation_mode: native`.
 | U3 | none | N/A | P1 |
 | U1 | none | N/A | P1 |
 | U2 | none | N/A | P1 |
+| U27 | none | N/A | P1 |
 | U23 | django-tdd | N/A | P1 |
 | U11 | django-tdd | N/A | P1 |
 | U12 | django-tdd | N/A | P1 |
@@ -53,7 +54,7 @@ Mode: **claude-code**, `delegation_mode: native`.
 
 | Candidate | Units | Criterion (a/b) | Evidence | Decision | Reason |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Isolated suite runner (copy without `.env`, dummy `$VAR` values) | U1, U2, U5, U6, U7, U11 to U17, U23 | a | `grep -c "KI-004-4" memory_index.json` returns 1: same operation in Sprint 004 | none | No A/B measured; reconsider at close if a third sprint repeats it |
+| Isolated suite runner (copy without `.env`, dummy `$VAR` values) | U1, U2, U5, U6, U7, U27, U11 to U17, U23 | a | `grep -c "KI-004-4" memory_index.json` returns 1: same operation in Sprint 004 | none | No A/B measured; reconsider at close if a third sprint repeats it |
 
 ---
 

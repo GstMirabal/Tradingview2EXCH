@@ -10,6 +10,7 @@ the plan's Work row; units that share a file never overlap in time.
 | U3 | `.agents` | checkout | medium | `devops_agent` | haiku | low | 10101 |  | pending |
 | U1 | `requirements.txt` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | pending |
 | U2 | `requirements.txt` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | pending |
+| U27 | `requirements.txt` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | pending |
 | U23 | `backend/apps/Binance_Connector/services.py` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | pending |
 | U11 | `backend/apps/Webhook_Receiver/views.py` | modify | high | `implementer_agent` | opus | high | 66204 |  | pending |
 | U12 | `backend/apps/Webhook_Receiver/views.py` | modify | high | `implementer_agent` | opus | high | 66204 |  | pending |
@@ -62,3 +63,18 @@ Audited: `IMPLEMENTATION_PLAN.md` at `cb0bfb0` and the assignment files at `1b64
 | R12: one criterion is only measurable after merge | S3 | Moved to a post-merge check |
 
 **Round result**: opened R1 S1, R2 S1, R3 S2, R4 S2, R5 S2, R6 S2, R7 S2, R8 S2, R9 S2, R10 S3, R11 S3, R12 S3; highest S1; next round 2
+
+### Round 2
+
+Audited: `git diff 1b64791..aacbcf0`. `check_task_scope.py --current-sprint` exit 0;
+`check_sprint_refs.py --current-sprint` exit 0 (skipped: sprint 5 predates 59).
+
+| Finding | Severity | Resolution in the plan |
+| :--- | :--- | :--- |
+| R13: the webhook's HTTP answer to an unknown outcome is unspecified | S2 | D7, U12, U21 |
+| R14: a failed `save()` leaves the claimed row `PENDING` | S2 | D6, U11 |
+| R15: `requests` imported but not pinned | S3 | U27 |
+| R16: Swagger `responses` omit the new codes | S3 | U12, U16 |
+| R17: the D5 check still cannot discriminate | S3 | D5 cites the lines |
+
+**Round result**: opened R13 S2, R14 S2, R15 S3, R16 S3, R17 S3; highest S2; next round 3

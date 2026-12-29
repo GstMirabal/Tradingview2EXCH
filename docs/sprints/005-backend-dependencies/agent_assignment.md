@@ -14,6 +14,7 @@ series; the `Assignee` column names which profile's ruleset governs each write.
 | U3 | `.agents` | checkout | sequential / ruleset | `devops_agent` | N/A | `agents/devops_agent.md` |
 | U1 | `requirements.txt` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
 | U2 | `requirements.txt` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
+| U27 | `requirements.txt` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
 | U23 | `backend/apps/Binance_Connector/services.py` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
 | U11 | `backend/apps/Webhook_Receiver/views.py` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
 | U12 | `backend/apps/Webhook_Receiver/views.py` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
@@ -42,7 +43,7 @@ series; the `Assignee` column names which profile's ruleset governs each write.
 
 | Candidate | Units | Criterion (a/b) | Evidence | Decision | Reason |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Dependency-bump profile | U1, U2, U5, U6 | a | `grep -c "requirements" docs/sprints/005-backend-dependencies/task_scope.md` counts the 4 bump units; Sprint 004 had 4 more | reuse | Each bump is a one-line edit; no A/B shows 30 % fewer `fresh` tokens |
+| Dependency-bump profile | U1, U2, U5, U6, U27 | a | `grep -c "requirements" docs/sprints/005-backend-dependencies/task_scope.md` counts the 5 bump units; Sprint 004 had 4 more | reuse | Each bump is a one-line edit; no A/B shows 30 % fewer `fresh` tokens |
 
 ## Disagreements with the plan
 
