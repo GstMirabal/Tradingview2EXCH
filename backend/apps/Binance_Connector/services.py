@@ -1,13 +1,40 @@
 import logging
 from typing import Any
 
-from binance.error import ClientError
+import requests
+from binance.error import ClientError, ServerError
 from binance.spot import Spot as BinanceClient
 from django.conf import settings
 
 from config.settings import config
 
 logger = logging.getLogger('project')
+
+# Binance documents these codes as "execution status unknown": -1000 UNKNOWN,
+# -1006 UNEXPECTED_RESP and -1007 TIMEOUT. The SDK raises them as ClientError
+# whenever they arrive with a 4xx status, exactly like an outright refusal.
+UNKNOWN_OUTCOME_CODES = frozenset({-1000, -1006, -1007})
+HTTP_REQUEST_TIMEOUT = 408
+
+
+def outcome_is_unknown(error: Exception) -> bool:
+    """Tell whether a failed order call leaves the order's fate undetermined.
+
+    Resending an order whose first attempt may have executed risks a second
+    real order, so callers must not report such a failure as a refusal.
+
+    Args:
+        error: The exception raised by the exchange call.
+
+    Returns:
+        True when the order may have executed despite the error.
+    """
+    if isinstance(error, ClientError):
+        return (
+            error.error_code in UNKNOWN_OUTCOME_CODES
+            or error.status_code == HTTP_REQUEST_TIMEOUT
+        )
+    return isinstance(error, (ServerError, requests.RequestException))
 
 
 class BinanceService:

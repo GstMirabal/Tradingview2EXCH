@@ -1,16 +1,17 @@
 from decimal import Decimal
 from unittest.mock import Mock, patch
 
-from binance.error import ClientError
+import requests
+from binance.error import ClientError, ServerError
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
 from ..models import BinanceParams
 from ..serializers import BinanceParamsSerializer
-from ..services import BinanceService, binance_service
+from ..services import BinanceService, binance_service, outcome_is_unknown
 
 User = get_user_model()
 
@@ -247,6 +248,34 @@ class BinanceStatusViewTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['system_status'], {'status': 0})
         self.assertEqual(response.data['user_assets'], {'assets': []})
+
+
+class OutcomeIsUnknownTests(SimpleTestCase):
+    """Tests for the predicate separating a refusal from an unknown outcome."""
+
+    def test_undetermined_failures_are_unknown(self) -> None:
+        """Any failure that may hide an executed order counts as unknown."""
+        for error in (
+            ClientError(400, -1000, 'unknown', None),
+            ClientError(400, -1006, 'unexpected response', None),
+            ClientError(400, -1007, 'timeout', None),
+            ClientError(408, None, 'request timeout', None),
+            ServerError(503, 'unavailable'),
+            requests.ReadTimeout('no answer'),
+            requests.ConnectionError('reset'),
+        ):
+            with self.subTest(error=repr(error)):
+                self.assertTrue(outcome_is_unknown(error))
+
+    def test_refusals_and_local_errors_are_not_unknown(self) -> None:
+        """A refusal, or an error raised before sending, is not undetermined."""
+        for error in (
+            ClientError(400, -1013, 'Filter failure: LOT_SIZE', None),
+            ClientError(401, -2015, 'Invalid API-key', None),
+            ValueError('Binance API credentials missing.'),
+        ):
+            with self.subTest(error=repr(error)):
+                self.assertFalse(outcome_is_unknown(error))
 
 
 class BinanceServiceTests(TestCase):
