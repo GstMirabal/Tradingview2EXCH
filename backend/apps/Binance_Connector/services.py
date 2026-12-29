@@ -16,8 +16,9 @@ logger = logging.getLogger('project')
 UNKNOWN_OUTCOME_CODES = frozenset({-1000, -1006, -1007})
 HTTP_REQUEST_TIMEOUT = 408
 
-# Seconds to wait for Binance. The SDK waits forever by default, and gunicorn
-# kills a worker after 30 s, before the failure could be recorded.
+# Seconds to wait for each address tried and for the answer; the SDK waits forever
+# by default. The worker timeout in entrypoint.sh must exceed the sum, or the
+# worker is killed before the failure is recorded.
 REQUEST_TIMEOUT_SECONDS = 10
 
 UNKNOWN_OUTCOME_MESSAGE = 'Order outcome unknown; reconcile before resubmitting.'
