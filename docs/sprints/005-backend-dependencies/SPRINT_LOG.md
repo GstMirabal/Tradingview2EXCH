@@ -37,7 +37,7 @@ Unit status lives in `task_scope.md`.
 | `check_fix_reproduces.py` counts no source in the U17 commit (`settings_test.py` matches the test-path pattern) and skips it | The failure on the parent (`True is not False`) and the pass were observed by hand before the commit | KI-005-4 |
 | The U12 constant `UNKNOWN_OUTCOME_MESSAGE` lives in `services.py`, not in the unit's subject | Landed in its own commit `253a4ec` before U12 | KI-005-5 |
 | `$TMPDIR` is shared by concurrent sessions, and another session overwrote a script there | Use the session scratchpad directory for scripts | KI-005-6 |
-| `quality_audit.py backend/apps` reports 13 functions one level too deep: 2 predate the sprint (`client`, `execute_order`), 11 are tests that nest `subTest` | The production functions this sprint wrote comply; the 13 go to the roadmap at close | KI-005-7 |
+| `quality_audit.py backend/apps` reports 13 functions one level too deep: 2 predate the sprint (`client`, `execute_order`), 11 are test functions | The production functions this sprint wrote comply; the 13 go to the roadmap at close | KI-005-7 |
 
 ### Worker timeout reproduction
 
@@ -45,6 +45,13 @@ QA measured it in Gate 1 (finding R1-2). `timeout=10` applies to each connection
 each read: with 4 unreachable addresses, one `execute_order` took 4 attempts of
 10 s, 40 s in total. `entrypoint.sh` left gunicorn at its default of 30 s. No unit
 test covers it: the defect lies in the worker's launch arguments.
+
+### PENDING label reproduction
+
+QA read it in Gate 1 round 2 (finding R2-1): `grep -n "not yet called" backend/apps/Webhook_Receiver/models.py`
+printed the label `Received, exchange not yet called`, while `_record_outcome`
+leaves an accepted order `PENDING` when its status cannot be stored. A test would
+only compare the wording, which `R-8` does not accept as a reproduction.
 
 ---
 
@@ -84,6 +91,7 @@ Example (do not uncomment — Phase 7 writes the real rows):
 | Gate | Round | Verdict | Class | Severity | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | QA Agent (Gate 1) | 1 | RECORD | testifying | S2 | 5 findings, R1-1 to R1-5; no path sends an order twice. Replay, remediation chain, graph battery, ruff check, ruff format and check_task_scope exit 0; quality_audit exit 2 (R1-4). |
+| QA Agent (Gate 1) | 2 | RECORD | testifying | S2 | 3 text findings, R2-1 to R2-3; R1-1 to R1-5 closed. Replay (9 fixes, 0 violations), remediation chain (1), graph battery, ruff check, ruff format and check_gate_log exit 0. |
 
 The Notes cell holds at most 400 characters: commands and exits, finding ids,
 counts. Each S0-S2 finding gets one row below, whose `Check` is the command that
@@ -99,6 +107,9 @@ cited finding id with no row.
 | 1 | R1-3 | S2 | `backend/apps/Webhook_Receiver/views.py:173` | `grep -n "409:" backend/apps/Webhook_Receiver/views.py` |
 | 1 | R1-4 | S3 | `backend/apps/Webhook_Receiver/views.py:25` | `python3 .agents/scripts/quality_audit.py backend/apps` |
 | 1 | R1-5 | S3 | `backend/apps/Webhook_Receiver/views.py:204` | `python -m pytest -q -k OrderIdLookupTests` |
+| 2 | R2-1 | S2 | `backend/apps/Webhook_Receiver/models.py:20` | `grep -n "no outcome recorded" backend/apps/Webhook_Receiver/models.py` |
+| 2 | R2-2 | S3 | `docs/contracts/WEBHOOK_RECEIVER_CONTRACT.md:54` | `grep -n "was being validated" docs/contracts/WEBHOOK_RECEIVER_CONTRACT.md` |
+| 2 | R2-3 | S3 | `docs/sprints/005-backend-dependencies/SPRINT_LOG.md:40` | `python3 .agents/scripts/quality_audit.py backend/apps` |
 
 ### Remediation notes
 
@@ -118,6 +129,12 @@ Example (do not uncomment):
 
 | Gate | Round | Command | Exit |
 | :--- | :--- | :--- | :--- |
+| QA Agent (Gate 1) | 1 | `check_fix_reproduces.py --range main..HEAD` | 0 |
+| QA Agent (Gate 1) | 1 | `check_remediation_chain.py --range main..HEAD` | 0 |
+| QA Agent (Gate 1) | 1 | `graph_battery.py` | 0 |
+| QA Agent (Gate 1) | 1 | `ruff check .` | 0 |
+| QA Agent (Gate 1) | 1 | `ruff format --check backend/` | 0 |
+| QA Agent (Gate 1) | 1 | `check_task_scope.py --current-sprint` | 0 |
 
 ---
 
