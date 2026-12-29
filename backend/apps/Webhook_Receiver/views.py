@@ -9,7 +9,11 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.Binance_Connector.services import binance_service
+from apps.Binance_Connector.services import (
+    UNKNOWN_OUTCOME_MESSAGE,
+    binance_service,
+    outcome_is_unknown,
+)
 from apps.core.permissions import HasWebhookPassphrase
 
 from .models import Webhook
@@ -45,6 +49,55 @@ def _persist_alert(
             if not claimed:
                 return None
         return serializer.save(execution_status=Webhook.ExecutionStatus.PENDING)
+
+
+def _failed_order_response(webhook: Webhook, error: Exception) -> Response:
+    """Record why the exchange call failed and build the matching response.
+
+    Must be called from an `except` block, so the traceback reaches the log.
+
+    Args:
+        webhook: The alert whose order failed.
+        error: The exception raised by the exchange call.
+
+    Returns:
+        400 when the exchange refused the order, 504 when the order may have
+        executed, 500 on any other failure.
+    """
+    unknown = outcome_is_unknown(error)
+    if isinstance(error, ClientError) and not unknown:
+        # The exchange answered and refused. The order provably did not
+        # execute, so this alert stays retryable.
+        webhook.execution_status = Webhook.ExecutionStatus.REJECTED
+        webhook.save(update_fields=['execution_status'])
+        logger.warning(
+            'Order rejected by Binance, retry allowed: %s (%s)',
+            webhook.order_id,
+            error.error_message,
+        )
+        return Response(
+            {'error': f'Binance Client Error: {error.error_message}'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    # Anything else leaves it unproven whether the order reached the exchange.
+    # Resending could place a second real order, so it is NOT reopened.
+    webhook.execution_status = Webhook.ExecutionStatus.UNKNOWN
+    webhook.save(update_fields=['execution_status'])
+    logger.exception(
+        'Webhook processing failed with an undetermined outcome; '
+        'order_id %s is blocked pending manual reconciliation',
+        webhook.order_id,
+    )
+    if unknown:
+        return Response(
+            {'error': UNKNOWN_OUTCOME_MESSAGE},
+            status=status.HTTP_504_GATEWAY_TIMEOUT,
+        )
+    return Response(
+        {'error': 'Internal error processing webhook.'},
+        status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+    )
 
 
 class WebhookReceivedView(APIView):
@@ -120,6 +173,7 @@ class WebhookReceivedView(APIView):
             400: 'Bad Request (including a duplicate order_id)',
             409: 'Duplicate order_id (concurrent race at the database level)',
             500: 'Internal Server Error',
+            504: 'Order outcome unknown; reconcile before resubmitting',
         },
         operation_id='Receive Webhook',
     )
@@ -137,7 +191,8 @@ class WebhookReceivedView(APIView):
             (including a repeated `order_id` — `order_id`'s `unique=True`
             gives every ModelSerializer an automatic uniqueness check, which
             rejects a TradingView webhook retry before it ever reaches
-            Binance) or a Binance client error, 500 on an unexpected failure.
+            Binance) or a refused order, 409 on a concurrent duplicate, 504
+            when the order may have executed, 500 on an unexpected failure.
         """
         order_id = request.data.get('order_id')
 
@@ -195,36 +250,9 @@ class WebhookReceivedView(APIView):
                 order_type=serializer.data.get('type'),
                 quantity=serializer.data.get('size'),
             )
-        except ClientError as e:
-            # The exchange answered and refused. The order provably did not
-            # execute, so this alert stays retryable.
-            webhook.execution_status = Webhook.ExecutionStatus.REJECTED
-            webhook.save(update_fields=['execution_status'])
-            logger.warning(
-                'Order rejected by Binance, retry allowed: %s (%s)',
-                order_id,
-                e.error_message,
-            )
-            return Response(
-                {'error': f'Binance Client Error: {e.error_message}'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
         # API boundary: never leak a 500 traceback, always log + respond JSON.
-        except Exception:  # noqa: BLE001
-            # Anything else — a timeout above all — leaves it unknown whether
-            # the order reached the exchange. Resending could place a second
-            # real order, so this one is NOT reopened for retry.
-            webhook.execution_status = Webhook.ExecutionStatus.UNKNOWN
-            webhook.save(update_fields=['execution_status'])
-            logger.exception(
-                'Webhook processing failed with an undetermined outcome; '
-                'order_id %s is blocked pending manual reconciliation',
-                order_id,
-            )
-            return Response(
-                {'error': 'Internal error processing webhook.'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+        except Exception as e:  # noqa: BLE001
+            return _failed_order_response(webhook, e)
 
         webhook.execution_status = Webhook.ExecutionStatus.EXECUTED
         webhook.save(update_fields=['execution_status'])

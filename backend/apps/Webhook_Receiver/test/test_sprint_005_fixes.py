@@ -6,7 +6,9 @@ Each was observed to fail, by assertion, against the code it repairs.
 from typing import Any
 from unittest.mock import patch
 
-from binance.error import ClientError
+import requests
+from binance.error import ClientError, ServerError
+from django.core.cache import cache
 from django.db import OperationalError
 from django.test import TestCase
 
@@ -39,6 +41,10 @@ class WebhookPostMixin:
     def setUp(self) -> None:
         """Patch the passphrase and the exchange service for the whole test."""
         super().setUp()
+        # Throttle counters live in the cache and outlive a test case, so these
+        # posts would exhaust the quota of whichever test runs next.
+        cache.clear()
+        self.addCleanup(cache.clear)
         for target, replacement in (
             ('apps.core.permissions.config', PASSPHRASE_CONFIG),
             ('apps.Webhook_Receiver.views.binance_service', None),
@@ -105,3 +111,30 @@ class RetryClaimTests(WebhookPostMixin, TestCase):
             self.assertEqual(self._post().status_code, 500)
         self.execute_order.assert_not_called()
         self.assertEqual(self._status(), STATUS.REJECTED)
+
+
+class UnknownOutcomeTests(WebhookPostMixin, TestCase):
+    """An order that may have executed is never reported as refused."""
+
+    def test_undetermined_client_error_blocks_the_retry(self) -> None:
+        """Binance's own timeout arrives as a ClientError, like a refusal."""
+        self.execute_order.side_effect = ClientError(
+            400, -1007, 'Timeout waiting for response from backend server.', None
+        )
+        self.assertEqual(self._post().status_code, 504)
+        self.assertEqual(self._status(), STATUS.UNKNOWN)
+
+        self.execute_order.reset_mock(side_effect=True)
+        self.assertEqual(self._post().status_code, 409)
+        self.execute_order.assert_not_called()
+
+    def test_lost_response_answers_504(self) -> None:
+        """A timeout or a 5xx is undetermined too, and says so to the caller."""
+        for index, error in enumerate(
+            (requests.ReadTimeout('no answer'), ServerError(503, 'unavailable'))
+        ):
+            with self.subTest(error=repr(error)):
+                self.execute_order.side_effect = error
+                response = self._post(order_id=f'LOST-{index}')
+                self.assertEqual(response.status_code, 504)
+                self.assertIn('reconcile', response.json()['error'])
