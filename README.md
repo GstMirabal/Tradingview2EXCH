@@ -76,7 +76,7 @@ This project receives TradingView alerts over a passphrase-gated webhook and exe
 
 ### Prerequisites
 
-- Python 3.12+
+- Python 3.13
 - Pip & venv
 - Binance API Keys (with Trading permissions enabled)
 
