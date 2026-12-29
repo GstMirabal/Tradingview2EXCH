@@ -2,9 +2,9 @@
 **File**: `docs/architecture/CORE_BLUEPRINT.md` (RA-06 Option B naming)
 **Status**: `RATIFIED`
 **Sprint of origin**: #000
-**Last Audit Sprint**: #003
-**Last Audit Date**: 2026-08-01
-**Last Audit Commit SHA**: 13868e0
+**Last Audit Sprint**: #005
+**Last Audit Date**: 2026-12-29
+**Last Audit Commit SHA**: eff9723
 
 ---
 
