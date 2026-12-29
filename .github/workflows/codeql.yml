@@ -1,0 +1,42 @@
+name: CodeQL
+
+# Replaces CodeQL default setup, which skips pull requests that change no source
+# file. `Analyze (python)` is a required check on `main`, so a dependency-only
+# pull request never got it and stayed blocked (KI-004-1). No path filter here,
+# for the same reason. Default setup must stay off: GitHub rejects results
+# uploaded by a workflow while it is on.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "27 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    # The rendered name is what branch protection matches. Renaming it unlinks
+    # the required check.
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, python]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
