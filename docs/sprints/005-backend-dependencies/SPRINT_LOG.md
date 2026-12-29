@@ -23,7 +23,8 @@ Unit status lives in `task_scope.md`.
 - [x] **Phase 4**: assignments and rule audit
 - [x] **Phase 5**: human approval, 2026-12-29
 - [x] **Phase 6**: 27 units landed, 2026-12-29
-- [ ] **Phases 7-8**: gates, closeout
+- [x] **Phase 7**: QA 2 rounds and Tester 1 round, all `RECORD`; every finding remediated
+- [ ] **Phase 8**: closeout documents written. `host_term_scan`: not run: no outbox. `NOTICE.md`: not applicable, no vendored third-party content. Pending the human: Heuristic Pulse Gate, then memory wipe, `release` and push
 
 ---
 
@@ -38,6 +39,7 @@ Unit status lives in `task_scope.md`.
 | The U12 constant `UNKNOWN_OUTCOME_MESSAGE` lives in `services.py`, not in the unit's subject | Landed in its own commit `253a4ec` before U12 | KI-005-5 |
 | `$TMPDIR` is shared by concurrent sessions, and another session overwrote a script there | Use the session scratchpad directory for scripts | KI-005-6 |
 | `quality_audit.py backend/apps` reports 13 functions one level too deep: 2 predate the sprint (`client`, `execute_order`), 11 are test functions | The production functions this sprint wrote comply; the 13 go to the roadmap at close | KI-005-7 |
+| The code of this sprint made `Webhook_Receiver` the densest container, which moved the C4 Level 3 requirement away from `core`; it showed only after the graph was rebuilt at close | C4 Level 3 section added to `WEBHOOK_RECEIVER_BLUEPRINT.md`. Rebuild the graph before writing density claims | KI-005-8 |
 
 ### Worker timeout reproduction
 
@@ -160,6 +162,9 @@ Example (do not uncomment):
 
 | Criterion | Command | Exit | Observation |
 | :--- | :--- | :--- | :--- |
+| 1 | `python -m pytest -q` | 0 | Passed after every named unit; 93 passed at the Phase 8 boundary. |
+| 2 | `git ls-files .github/workflows/ci.yml` | 0 | Open: `ci / Production boot simulation` is not measurable yet: no pull request exists. Measure it before the merge. |
+| 3 | `git ls-files .github/workflows/codeql.yml` | 0 | Open: `Analyze (python)` is not measurable yet: no pull request exists. Measure it before the merge. |
 
 ---
 
@@ -182,6 +187,29 @@ Example (do not uncomment):
 
 | Section | Row | Check | Result |
 | :--- | :--- | :--- | :--- |
+| Tests | 1 | Django OSV query | `6.0.11` returns 0 advisories. |
+| Tests | 2 | DeprecationWarning run | 93 passed, exit 0, with `-p no:anyio`: `anyio` is a local package outside the requirements that warns under pytest 9.2. |
+| Tests | 3 | simultaneous retries | 1 order; replayed red on the parent of `9f0abb7`. Also 1 call per round in 260 rounds with real threads. |
+| Tests | 4 | -1007 stored UNKNOWN | Passes; replayed red on the parent of `958df82`. |
+| Tests | 5 | client timeout | Passes; replayed red on the parent of `4e2e4eb`. |
+| Tests | 6 | status/ without connection | Answers `503`; replayed red on the parents of `2484971` and `a18eabf`. |
+| Tests | 7 | non-ASCII passphrase | Answers `403`; replayed red on the parent of `d8e429c`. |
+| Tests | 8 | list JSON body | Denied; replayed red on the parent of `d8e429c`. |
+| Tests | 9 | LIVE_TRADING pin | Passes; red observed by hand (KI-005-4). |
+| Tests | 10 | SQLite in the Docker volume | Not verified: the session has no Docker access. The human runs it. |
+| Tests | 11 | full suite | 93 passed, exit 0. |
+| Tests | 12 | ruff check | exit 0 with `ruff 0.17.3`. |
+| Tests | 13 | ruff format | 48 files already formatted, exit 0. |
+| Verification | 1 | OSV for Django 6.0.11 | 0 advisories; the positive control `6.0.8` returns 15. |
+| Verification | 2 | DeprecationWarning run | exit 0, with `-p no:anyio`. |
+| Verification | 3 | old JsonFormatter import | No output. |
+| Verification | 4 | full suite | 93 passed, exit 0. |
+| Verification | 5 | stale DEBUG row | No output. |
+| Verification | 6 | ruff check | exit 0. |
+| Verification | 7 | .agents tag | `v4.46.0`. |
+| Verification | 8 | fix replay | exit 0: 10 `fix(` commits, 0 violations, 2 of them `Repro: manual`. |
+| Verification | 9 | checks of the sprint PR | Not measurable yet: no pull request exists. Observe before the merge. |
+| Verification | 10 | checks of a later dependency-only PR | Not measurable until the workflow is on `main`. Roadmap item 1. |
 
 ---
 
@@ -189,7 +217,7 @@ Example (do not uncomment):
 Closing the session state and certifying traceability.
 
 **Strategic Lock**: Sprint 005 open on `ai-sprint/005`; lock 1 closed by human approval on 2026-12-29.
-**Next Phase**: Phase 7 Quality Gate
+**Next Phase**: Phase 8, Heuristic Pulse Gate (human confirmation of the KI list)
 
 <!-- A superseded Next Phase stays, reduced to one line naming what superseded it. -->
 
