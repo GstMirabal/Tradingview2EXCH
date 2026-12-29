@@ -9,6 +9,7 @@ to the `.agents` repository from a separate clone.
 | :--- | :--- | :--- | :--- |
 | KI-004-3 | Sprint #004 | `v4.39.1` | Drafted, not submitted |
 | KI-004-5 | Sprint #004 | `v4.39.1` | Drafted, not submitted |
+| KI-005-1 | Sprint #005 | `v4.46.0` | Drafted, not submitted |
 
 ---
 
@@ -48,3 +49,22 @@ close therefore cannot pass both steps.
 host root in host mode, the same split `_root.py` already documents as "Mixed" for
 `branch_sovereignty`. Alternatively, mark the step nucleus-only in
 `close_workflow.md`.
+
+---
+
+## KI-005-1 — `docs_freshness_check.py` asks for a C4 Level 3 section that already exists
+
+**Observed.** `make docs-freshness-check` prints `[WARN] C4 Level 3 required for:
+backend/<container>` before and after the container's blueprint gains a
+`C4 Level 3 — Component` section.
+
+**Cause.** `scripts/docs_freshness_check.py:601-606` warns whenever a container
+qualifies by density. It never reads the blueprint, so the warning states a
+requirement but reads as an unmet one.
+
+**Consequence.** With fewer than 5 containers, one always qualifies
+(`rules/documentation_standard.md` §2.1 point 6). Such a host cannot reach a run
+without warnings, and learns to ignore the gate.
+
+**Proposed fix.** Look for a `C4 Level 3` heading in the qualifying container's
+blueprint, and warn only when it is absent. Cover both cases with a test.
