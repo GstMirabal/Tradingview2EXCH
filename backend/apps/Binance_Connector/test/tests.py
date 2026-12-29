@@ -335,6 +335,22 @@ class BinanceServiceTests(TestCase):
         """A failed system status call returns None instead of raising."""
         self.assertIsNone(self.service.get_system_status())
 
+    def test_unreachable_exchange_returns_none(self) -> None:
+        """Losing the connection is a failed check, not an unhandled error."""
+        for method, sdk_call in (
+            ('get_system_status', 'binance.spot.Spot.system_status'),
+            ('get_user_assets', 'binance.spot.Spot.user_asset'),
+        ):
+            with (
+                self.subTest(method=method),
+                patch(sdk_call, side_effect=requests.ConnectionError('down')),
+            ):
+                try:
+                    result = getattr(self.service, method)()
+                except requests.ConnectionError:
+                    self.fail(f'{method} let the connection error escape')
+                self.assertIsNone(result)
+
     @patch('binance.spot.Spot.user_asset', return_value={'assets': []})
     def test_get_user_assets_success(self, mock_assets: Mock) -> None:
         """A successful asset lookup returns the raw payload."""

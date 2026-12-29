@@ -138,8 +138,9 @@ class BinanceService:
         """
         try:
             return self.client.system_status()
-        except ClientError as e:
-            logger.error('Error checking system status: %s', e)
+        # Fault boundary: any failure means "the check failed" to the caller.
+        except Exception:  # noqa: BLE001
+            logger.exception('Error checking system status')
             return None
 
     def get_user_assets(self) -> dict[str, Any] | None:
@@ -150,8 +151,9 @@ class BinanceService:
         """
         try:
             return self.client.user_asset()
-        except ClientError as e:
-            logger.error('Error getting user assets: %s', e)
+        # Fault boundary: any failure means "the check failed" to the caller.
+        except Exception:  # noqa: BLE001
+            logger.exception('Error getting user assets')
             return None
 
 
