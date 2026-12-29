@@ -51,7 +51,7 @@ for the record and never leave this system.
 | Status | Meaning | Body |
 | :--- | :--- | :--- |
 | `201` | Alert persisted and accepted by Binance. | `{"message": "...", "exchange_response": <raw Binance payload>}` |
-| `400` | Invalid payload, or Binance refused the order. | Serializer errors, or `{"error": "Binance Client Error: ..."}` |
+| `400` | Invalid payload, or Binance refused the order. Also a new alert whose `order_id` another request stored while this one was being validated: the body then names `order_id`, and no order is sent. | Serializer errors, or `{"error": "Binance Client Error: ..."}` |
 | `403` | Missing, malformed or incorrect `passphrase`; or the method is not `POST`. | DRF permission denial. |
 | `409` | A repeated `order_id` that is not retryable, or the loser of two concurrent requests for the same alert. | `{"error": "This order_id has already been processed."}`, plus `execution_status` when the alert was already stored |
 | `500` | Anything else. The message is fixed and carries no internal detail. | `{"error": "Internal error processing webhook."}` |
