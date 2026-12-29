@@ -174,3 +174,18 @@ class UnrecordedOutcomeTests(WebhookPostMixin, TestCase):
             response = self._post_with_unwritable_status()
         self.assertEqual(response.status_code, 504)
         self.assertIn('manual reconciliation', ' '.join(logs.output))
+
+
+class OrderIdLookupTests(WebhookPostMixin, TestCase):
+    """`order_id` is looked up in the form it is stored."""
+
+    def test_unstorable_order_id_is_a_bad_request(self) -> None:
+        """A lone surrogate is valid JSON that no database query can carry."""
+        self.assertEqual(self._post(order_id='\ud800').status_code, 400)
+        self.execute_order.assert_not_called()
+
+    def test_padded_order_id_is_the_same_alert(self) -> None:
+        """The serializer trims the value, so the lookup must trim it too."""
+        self.assertEqual(self._post().status_code, 201)
+        self.assertEqual(self._post(order_id=' ALERT-5 ').status_code, 409)
+        self.assertEqual(self.execute_order.call_count, 1)

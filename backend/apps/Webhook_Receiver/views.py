@@ -4,7 +4,7 @@ from binance.error import ClientError
 from django.db import IntegrityError, transaction
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -26,6 +26,23 @@ ORDER_ACCEPTED_UNRECORDED = (
     'Order accepted by the exchange, but its status could not be recorded; '
     'do not resubmit it.'
 )
+
+
+def _find_alert(raw_order_id: object) -> Webhook | None:
+    """Look up the stored alert a request refers to.
+
+    Args:
+        raw_order_id: The `order_id` exactly as the request carries it.
+
+    Returns:
+        The stored alert, or None. A value the field refuses matches nothing
+        here; the serializer then reports it as a 400.
+    """
+    try:
+        order_id = serializers.CharField().run_validation(raw_order_id)
+    except serializers.ValidationError:
+        return None
+    return Webhook.objects.filter(order_id=order_id).first()
 
 
 def _persist_alert(
@@ -221,20 +238,16 @@ class WebhookReceivedView(APIView):
             Binance) or a refused order, 409 on a concurrent duplicate, 504
             when the order may have executed, 500 on an unexpected failure.
         """
-        order_id = request.data.get('order_id')
-
         # A repeated order_id is usually TradingView redelivering an alert it
         # already sent, and refusing it is what stops a second real order. It
         # is also what a legitimate retry looks like after the exchange refused
         # the first attempt — and until Sprint #003 both were refused alike, so
         # a trade Binance rejected could never be placed at all.
-        existing = (
-            Webhook.objects.filter(order_id=order_id).first() if order_id else None
-        )
+        existing = _find_alert(request.data.get('order_id'))
         if existing and existing.execution_status != Webhook.ExecutionStatus.REJECTED:
             logger.warning(
                 'Duplicate order_id rejected: %s (status=%s)',
-                order_id,
+                existing.order_id,
                 existing.execution_status,
             )
             return Response(
@@ -264,7 +277,10 @@ class WebhookReceivedView(APIView):
             # Two concurrent requests both passed the check above. For a new
             # alert the UNIQUE constraint stops the loser; for a retry, the
             # conditional claim does.
-            logger.warning('Duplicate order_id rejected in a race: %s', order_id)
+            logger.warning(
+                'Duplicate order_id rejected in a race: %s',
+                serializer.validated_data['order_id'],
+            )
             return Response(
                 {'error': 'This order_id has already been processed.'},
                 status=status.HTTP_409_CONFLICT,
