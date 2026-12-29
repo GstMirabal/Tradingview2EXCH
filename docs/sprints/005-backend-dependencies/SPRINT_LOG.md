@@ -37,6 +37,14 @@ Unit status lives in `task_scope.md`.
 | `check_fix_reproduces.py` counts no source in the U17 commit (`settings_test.py` matches the test-path pattern) and skips it | The failure on the parent (`True is not False`) and the pass were observed by hand before the commit | KI-005-4 |
 | The U12 constant `UNKNOWN_OUTCOME_MESSAGE` lives in `services.py`, not in the unit's subject | Landed in its own commit `253a4ec` before U12 | KI-005-5 |
 | `$TMPDIR` is shared by concurrent sessions, and another session overwrote a script there | Use the session scratchpad directory for scripts | KI-005-6 |
+| `quality_audit.py backend/apps` reports 13 functions one level too deep: 2 predate the sprint (`client`, `execute_order`), 11 are tests that nest `subTest` | The production functions this sprint wrote comply; the 13 go to the roadmap at close | KI-005-7 |
+
+### Worker timeout reproduction
+
+QA measured it in Gate 1 (finding R1-2). `timeout=10` applies to each connection attempt and to
+each read: with 4 unreachable addresses, one `execute_order` took 4 attempts of
+10 s, 40 s in total. `entrypoint.sh` left gunicorn at its default of 30 s. No unit
+test covers it: the defect lies in the worker's launch arguments.
 
 ---
 
@@ -75,6 +83,7 @@ Example (do not uncomment — Phase 7 writes the real rows):
 
 | Gate | Round | Verdict | Class | Severity | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| QA Agent (Gate 1) | 1 | RECORD | testifying | S2 | 5 findings, R1-1 to R1-5; no path sends an order twice. Replay, remediation chain, graph battery, ruff check, ruff format and check_task_scope exit 0; quality_audit exit 2 (R1-4). |
 
 The Notes cell holds at most 400 characters: commands and exits, finding ids,
 counts. Each S0-S2 finding gets one row below, whose `Check` is the command that
@@ -85,6 +94,11 @@ cited finding id with no row.
 
 | Round | ID | Severity | File:line | Check |
 | :--- | :--- | :--- | :--- | :--- |
+| 1 | R1-1 | S2 | `backend/apps/Webhook_Receiver/views.py:257` | `python -m pytest -q -k UnrecordedOutcomeTests` |
+| 1 | R1-2 | S2 | `entrypoint.sh:15` | `grep -n "timeout 120" entrypoint.sh` |
+| 1 | R1-3 | S2 | `backend/apps/Webhook_Receiver/views.py:173` | `grep -n "409:" backend/apps/Webhook_Receiver/views.py` |
+| 1 | R1-4 | S3 | `backend/apps/Webhook_Receiver/views.py:25` | `python3 .agents/scripts/quality_audit.py backend/apps` |
+| 1 | R1-5 | S3 | `backend/apps/Webhook_Receiver/views.py:204` | `python -m pytest -q -k OrderIdLookupTests` |
 
 ### Remediation notes
 
