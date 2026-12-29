@@ -41,9 +41,10 @@ the stored record is normalised regardless of what was submitted.
 | Status | Meaning |
 | :--- | :--- |
 | `200` | Persisted and accepted by Binance. The raw exchange payload is returned. |
-| `400` | Invalid payload, or Binance rejected the order. |
+| `400` | Invalid payload, or Binance refused the order. |
 | `403` | Not an authenticated staff user. |
 | `500` | Anything else; the message carries no internal detail. |
+| `504` | The order may or may not have executed. Reconcile against the exchange before resubmitting: nothing here blocks a duplicate. |
 
 A successful creation answers `200`, not `201`, even though a row is created.
 
@@ -62,14 +63,13 @@ Operational check against the configured Binance account.
 
 | Status | Body |
 | :--- | :--- |
-| `200` | `{"system_status": ..., "user_assets": ...}` |
+| `200` | `{"system_status": ..., "user_assets": ...}`; both checks succeeded |
+| `503` | Same body, with `null` in each field whose check failed |
 | `403` | Not an authenticated staff user. |
 
-Both fields come from `BinanceService`, and each is `null` when its call
-failed: `get_system_status()` and `get_user_assets()` catch `ClientError` and
-return `None`. The endpoint answers `200` either way, so a `null` field means
-"the call failed", not "no data" — a caller cannot distinguish an outage from
-an empty account.
+Both fields come from `BinanceService`, and each is `null` when its call failed
+for any reason: `get_system_status()` and `get_user_assets()` log the error and
+return `None`. An account with no assets is an empty list and answers `200`.
 
 `user_assets` carries live account balances. The endpoint is staff-only, and
 the Swagger UI that documents it is served only when `DEBUG` is true.
@@ -84,6 +84,10 @@ directly by `apps.Webhook_Receiver.views` as the module-level singleton
 | :--- | :--- | :--- |
 | absent or `false` | `new_order_test` | Validated by Binance, never executed. |
 | `true` | `new_order` | **A live order.** |
+
+Every call gives up after 10 seconds. `outcome_is_unknown(error)` tells whether a
+failed order may still have executed; both order endpoints use it to choose
+between `400` and `504`.
 
 `BinanceService.client` is built lazily on first use and raises `ValueError`
 when `API_KEY` or `API_SECRET` is missing. Because `binance_service` is
