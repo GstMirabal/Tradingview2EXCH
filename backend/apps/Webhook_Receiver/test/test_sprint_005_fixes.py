@@ -138,3 +138,39 @@ class UnknownOutcomeTests(WebhookPostMixin, TestCase):
                 response = self._post(order_id=f'LOST-{index}')
                 self.assertEqual(response.status_code, 504)
                 self.assertIn('reconcile', response.json()['error'])
+
+
+class UnrecordedOutcomeTests(WebhookPostMixin, TestCase):
+    """The caller learns the outcome even when the database cannot store it."""
+
+    def _post_with_unwritable_status(self) -> Any:  # noqa: ANN401
+        """Post an alert whose status can no longer be saved after the call."""
+
+        def lose_the_database(**_: Any) -> Any:  # noqa: ANN401
+            patcher = patch.object(
+                Webhook, 'save', side_effect=OperationalError('database is locked')
+            )
+            patcher.start()
+            self.addCleanup(patcher.stop)
+            if self.failure:
+                raise self.failure
+            return {'orderId': 1, 'status': 'FILLED'}
+
+        self.execute_order.side_effect = lose_the_database
+        return self._post()
+
+    def test_accepted_order_is_still_reported_as_accepted(self) -> None:
+        """A 500 here would suggest that no order exists."""
+        self.failure = None
+        response = self._post_with_unwritable_status()
+        self.assertEqual(response.status_code, 201)
+        self.assertIn('could not be recorded', response.json()['message'])
+        self.assertEqual(self._status(), STATUS.PENDING)
+
+    def test_unknown_outcome_still_asks_to_reconcile(self) -> None:
+        """The reconciliation message must survive the failed save."""
+        self.failure = requests.ReadTimeout('no answer')
+        with self.assertLogs('project', 'ERROR') as logs:
+            response = self._post_with_unwritable_status()
+        self.assertEqual(response.status_code, 504)
+        self.assertIn('manual reconciliation', ' '.join(logs.output))

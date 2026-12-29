@@ -21,6 +21,12 @@ from .serializers import WebhookSerializer
 
 logger = logging.getLogger('project')
 
+ORDER_ACCEPTED = 'Webhook received and processed by exchange'
+ORDER_ACCEPTED_UNRECORDED = (
+    'Order accepted by the exchange, but its status could not be recorded; '
+    'do not resubmit it.'
+)
+
 
 def _persist_alert(
     serializer: WebhookSerializer, existing: Webhook | None
@@ -51,6 +57,31 @@ def _persist_alert(
         return serializer.save(execution_status=Webhook.ExecutionStatus.PENDING)
 
 
+def _record_outcome(webhook: Webhook, outcome: Webhook.ExecutionStatus) -> bool:
+    """Store what happened to the order, without hiding it if that fails.
+
+    Args:
+        webhook: The alert whose exchange call has finished.
+        outcome: The status to store.
+
+    Returns:
+        False when the database refused it. The alert then stays PENDING, which
+        blocks a resend, and the log carries the outcome.
+    """
+    webhook.execution_status = outcome
+    try:
+        webhook.save(update_fields=['execution_status'])
+    except Exception:  # noqa: BLE001
+        logger.exception(
+            'Outcome %s of order_id %s could not be recorded; the alert stays '
+            'PENDING and blocked pending manual reconciliation',
+            outcome,
+            webhook.order_id,
+        )
+        return False
+    return True
+
+
 def _failed_order_response(webhook: Webhook, error: Exception) -> Response:
     """Record why the exchange call failed and build the matching response.
 
@@ -68,13 +99,10 @@ def _failed_order_response(webhook: Webhook, error: Exception) -> Response:
     if isinstance(error, ClientError) and not unknown:
         # The exchange answered and refused. The order provably did not
         # execute, so this alert stays retryable.
-        webhook.execution_status = Webhook.ExecutionStatus.REJECTED
-        webhook.save(update_fields=['execution_status'])
         logger.warning(
-            'Order rejected by Binance, retry allowed: %s (%s)',
-            webhook.order_id,
-            error.error_message,
+            'Order rejected by Binance: %s (%s)', webhook.order_id, error.error_message
         )
+        _record_outcome(webhook, Webhook.ExecutionStatus.REJECTED)
         return Response(
             {'error': f'Binance Client Error: {error.error_message}'},
             status=status.HTTP_400_BAD_REQUEST,
@@ -82,13 +110,12 @@ def _failed_order_response(webhook: Webhook, error: Exception) -> Response:
 
     # Anything else leaves it unproven whether the order reached the exchange.
     # Resending could place a second real order, so it is NOT reopened.
-    webhook.execution_status = Webhook.ExecutionStatus.UNKNOWN
-    webhook.save(update_fields=['execution_status'])
     logger.exception(
         'Webhook processing failed with an undetermined outcome; '
         'order_id %s is blocked pending manual reconciliation',
         webhook.order_id,
     )
+    _record_outcome(webhook, Webhook.ExecutionStatus.UNKNOWN)
     if unknown:
         return Response(
             {'error': UNKNOWN_OUTCOME_MESSAGE},
@@ -254,12 +281,9 @@ class WebhookReceivedView(APIView):
         except Exception as e:  # noqa: BLE001
             return _failed_order_response(webhook, e)
 
-        webhook.execution_status = Webhook.ExecutionStatus.EXECUTED
-        webhook.save(update_fields=['execution_status'])
+        recorded = _record_outcome(webhook, Webhook.ExecutionStatus.EXECUTED)
+        message = ORDER_ACCEPTED if recorded else ORDER_ACCEPTED_UNRECORDED
         return Response(
-            {
-                'message': 'Webhook received and processed by exchange',
-                'exchange_response': response,
-            },
+            {'message': message, 'exchange_response': response},
             status=status.HTTP_201_CREATED,
         )
