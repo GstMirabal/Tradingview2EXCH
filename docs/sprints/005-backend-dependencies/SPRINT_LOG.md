@@ -92,6 +92,7 @@ Example (do not uncomment — Phase 7 writes the real rows):
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | QA Agent (Gate 1) | 1 | RECORD | testifying | S2 | 5 findings, R1-1 to R1-5; no path sends an order twice. Replay, remediation chain, graph battery, ruff check, ruff format and check_task_scope exit 0; quality_audit exit 2 (R1-4). |
 | QA Agent (Gate 1) | 2 | RECORD | testifying | S2 | 3 text findings, R2-1 to R2-3; R1-1 to R1-5 closed. Replay (9 fixes, 0 violations), remediation chain (1), graph battery, ruff check, ruff format and check_gate_log exit 0. |
+| Tester Agent (Gate 2) | 1 | RECORD | testifying | S2 | 91 passed, zero regression (71 base ids kept). 2 missing tests, T1-1 and T1-2, added in `b15c07a` (93 passed, both mutants killed). 27 of 30 mutants killed. Real concurrency: 1 exchange call in each of 520 rounds. |
 
 The Notes cell holds at most 400 characters: commands and exits, finding ids,
 counts. Each S0-S2 finding gets one row below, whose `Check` is the command that
@@ -110,6 +111,8 @@ cited finding id with no row.
 | 2 | R2-1 | S2 | `backend/apps/Webhook_Receiver/models.py:20` | `grep -n "no outcome recorded" backend/apps/Webhook_Receiver/models.py` |
 | 2 | R2-2 | S3 | `docs/contracts/WEBHOOK_RECEIVER_CONTRACT.md:54` | `grep -n "was being validated" docs/contracts/WEBHOOK_RECEIVER_CONTRACT.md` |
 | 2 | R2-3 | S3 | `docs/sprints/005-backend-dependencies/SPRINT_LOG.md:40` | `python3 .agents/scripts/quality_audit.py backend/apps` |
+| 1 | T1-1 | S2 | `backend/apps/Webhook_Receiver/views.py:237` | `python -m pytest -q -k ExchangeCallTransactionTests` |
+| 1 | T1-2 | S2 | `backend/apps/Webhook_Receiver/views.py:285` | `python -m pytest -q -k NewAlertRaceTests` |
 
 ### Remediation notes
 
