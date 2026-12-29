@@ -10,6 +10,7 @@ to the `.agents` repository from a separate clone.
 | KI-004-3 | Sprint #004 | `v4.39.1` | Drafted, not submitted |
 | KI-004-5 | Sprint #004 | `v4.39.1` | Drafted, not submitted |
 | KI-005-1 | Sprint #005 | `v4.46.0` | Drafted, not submitted |
+| KI-005-4 | Sprint #005 | `v4.46.0` | Drafted, not submitted |
 
 ---
 
@@ -68,3 +69,22 @@ without warnings, and learns to ignore the gate.
 
 **Proposed fix.** Look for a `C4 Level 3` heading in the qualifying container's
 blueprint, and warn only when it is absent. Cover both cases with a test.
+
+---
+
+## KI-005-4 — `check_fix_reproduces.py` skips a fix whose source is a test settings module
+
+**Observed.** A `fix(` commit changed `config/settings_test.py` and its paired test in
+`config/tests.py`, with a `Repro:` trailer. The replay neither listed nor counted
+it, and exited `0`.
+
+**Cause.** `touches_source` in `scripts/check_fix_reproduces.py` keeps a commit only
+when a changed path is source under `_repro_grammar.is_source_path`, which does not
+count `settings_test.py`. That module configures the test run; it holds no tests.
+
+**Consequence.** The trailer of such a commit is never replayed, and the summary
+line does not say that a `fix(` commit was left out.
+
+**Proposed fix.** Replay every `fix(` commit that carries a `Repro:` test id,
+whatever its paths, and print one line for each `fix(` commit skipped. Cover a
+settings module named `settings_test.py` with a test.
