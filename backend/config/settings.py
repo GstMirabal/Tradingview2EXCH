@@ -48,9 +48,7 @@ BASE_DIR: Path = Path(env_base_dir) if env_base_dir else default_base_dir
 # `setdefault`, not assignment. The previous loader assigned, so a value
 # exported by the shell, the container or the orchestrator was overwritten by
 # whatever `.env` happened to hold. `DEBUG=false ./manage.py check --deploy`
-# read `DEBUG` back as true and validated nothing. That matters more here than
-# in most projects: `DEBUG` also selects between a Binance dry run and a live
-# order (`docs/contracts/WEBHOOK_RECEIVER_CONTRACT.md`).
+# read `DEBUG` back as true and validated nothing.
 env_file = BASE_DIR / '.env'
 if env_file.exists():
     with env_file.open(encoding='utf-8') as env_handle:
@@ -549,7 +547,7 @@ LOGGING = {
             'style': '{',
         },
         'json': {
-            '()': 'pythonjsonlogger.jsonlogger.JsonFormatter',
+            '()': 'pythonjsonlogger.json.JsonFormatter',
             'format': (
                 '%(asctime)s %(name)s %(levelname)s %(module)s %(lineno)d %(message)s'
             ),
