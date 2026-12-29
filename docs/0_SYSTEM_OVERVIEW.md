@@ -8,7 +8,7 @@ This is the **Documentation Entry Point**. `agents.md §0 (Entry Point)` require
 ---
 
 ## 1. What this is
-Tradingview2EXCH is a **backend-only Django trading webhook relay**. It receives trading alerts fired from TradingView, validates and translates them, and forwards the resulting order intents to the Binance API. This project adopted the **Token-Optimized Agent Pipeline (`.agents`)** framework as a git submodule at Sprint #000 (currently pinned `v4.39.1`, since Sprint #004), onboarded under **Scenario C** (mature project, no prior docs, zero prior agentic traces) per `.agents/workflows/standardization_workflow.md` Phase 6 — Full Reverse Engineering.
+Tradingview2EXCH is a **backend-only Django trading webhook relay**. It receives trading alerts fired from TradingView, validates and translates them, and forwards the resulting order intents to the Binance API. This project adopted the **Token-Optimized Agent Pipeline (`.agents`)** framework as a git submodule at Sprint #000 (currently pinned `v4.46.0`, since Sprint #005), onboarded under **Scenario C** (mature project, no prior docs, zero prior agentic traces) per `.agents/workflows/standardization_workflow.md` Phase 6 — Full Reverse Engineering.
 
 ## 2. Architecture at a glance (C4 Level 1-2)
 
@@ -33,7 +33,7 @@ Tradingview2EXCH is a **backend-only Django trading webhook relay**. It receives
 | Containerization | `docker/DockerFile`, `docker-compose.yml` | Runtime packaging for the backend (and its datastore, per compose services). |
 | Runtime config | `config.toml` (root) | App-level runtime configuration, distinct from Django settings. |
 
-Component-level (Level 3) detail stays advisory for this stack: `backend/apps/` holds 3 containers (`core`, `Binance_Connector`, `Webhook_Receiver`), under the 5-container safety floor in `rules/documentation_standard.md §2.1` point 6.
+Component-level (Level 3) detail exists for `backend/core` only, in `docs/architecture/CORE_BLUEPRINT.md`: `backend/apps/` holds 3 containers, and below 5 the one with the highest density always qualifies (`rules/documentation_standard.md §2.1` point 6).
 
 All three carry a ratified blueprint in `docs/architecture/`. Each was checked against the knowledge graph in Sprint #003 and every path, symbol and route it declares was confirmed to exist.
 
