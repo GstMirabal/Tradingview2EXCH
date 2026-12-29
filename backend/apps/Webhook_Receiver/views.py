@@ -1,7 +1,7 @@
 import logging
 
 from binance.error import ClientError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework import status
@@ -16,6 +16,35 @@ from .models import Webhook
 from .serializers import WebhookSerializer
 
 logger = logging.getLogger('project')
+
+
+def _persist_alert(
+    serializer: WebhookSerializer, existing: Webhook | None
+) -> Webhook | None:
+    """Record the alert as PENDING, claiming the row first when it is a retry.
+
+    The conditional UPDATE is what makes a retry exclusive: of several requests
+    that read the same REJECTED row, only one can move it to PENDING. Claim and
+    save share a transaction, so a failed save leaves the alert retryable.
+
+    Args:
+        serializer: The already validated alert.
+        existing: The REJECTED row being retried, or None for a new alert.
+
+    Returns:
+        The saved alert, or None when another request claimed the retry first.
+
+    Raises:
+        IntegrityError: If a concurrent request created the same `order_id`.
+    """
+    with transaction.atomic():
+        if existing:
+            claimed = Webhook.objects.filter(
+                pk=existing.pk, execution_status=Webhook.ExecutionStatus.REJECTED
+            ).update(execution_status=Webhook.ExecutionStatus.PENDING)
+            if not claimed:
+                return None
+        return serializer.save(execution_status=Webhook.ExecutionStatus.PENDING)
 
 
 class WebhookReceivedView(APIView):
@@ -146,11 +175,13 @@ class WebhookReceivedView(APIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            webhook = serializer.save(execution_status=Webhook.ExecutionStatus.PENDING)
+            webhook = _persist_alert(serializer, existing)
         except IntegrityError:
-            # A race between two concurrent requests both passing the check
-            # above before either commits. The UNIQUE constraint is the real
-            # guarantee.
+            webhook = None
+        if webhook is None:
+            # Two concurrent requests both passed the check above. For a new
+            # alert the UNIQUE constraint stops the loser; for a retry, the
+            # conditional claim does.
             logger.warning('Duplicate order_id rejected in a race: %s', order_id)
             return Response(
                 {'error': 'This order_id has already been processed.'},

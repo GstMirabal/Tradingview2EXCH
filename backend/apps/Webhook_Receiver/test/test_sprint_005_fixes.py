@@ -1,0 +1,107 @@
+"""Regression tests for the defects fixed in Sprint #005.
+
+Each was observed to fail, by assertion, against the code it repairs.
+"""
+
+from typing import Any
+from unittest.mock import patch
+
+from binance.error import ClientError
+from django.db import OperationalError
+from django.test import TestCase
+
+from apps.Webhook_Receiver import views
+from apps.Webhook_Receiver.models import Webhook
+
+URL = '/webhook-receiver/webhook/'
+PASSPHRASE_CONFIG = {'django_settings': {'WEBHOOK_PASSPHRASE': 'test-passphrase'}}
+STATUS = Webhook.ExecutionStatus
+
+PAYLOAD = {
+    'passphrase': 'test-passphrase',
+    'symbol': 'BTCUSDT',
+    'exchange': 'BINANCE',
+    'time': '2026-12-01T10:00:00Z',
+    'interval': '30',
+    'size': '0.001',
+    'side': 'BUY',
+    'price': '58000.0',
+    'order_id': 'ALERT-5',
+    'market_position': '0.01',
+    'market_prev_position': '0.0',
+    'type': 'MARKET',
+}
+
+
+class WebhookPostMixin:
+    """Post alerts with the exchange service mocked."""
+
+    def setUp(self) -> None:
+        """Patch the passphrase and the exchange service for the whole test."""
+        super().setUp()
+        for target, replacement in (
+            ('apps.core.permissions.config', PASSPHRASE_CONFIG),
+            ('apps.Webhook_Receiver.views.binance_service', None),
+        ):
+            patcher = patch(target, replacement) if replacement else patch(target)
+            mocked = patcher.start()
+            self.addCleanup(patcher.stop)
+        self.execute_order = mocked.execute_order
+        self.execute_order.return_value = {'orderId': 1, 'status': 'FILLED'}
+        self.client.raise_request_exception = False
+
+    def _post(self, **overrides: Any) -> Any:  # noqa: ANN401
+        return self.client.post(
+            URL, {**PAYLOAD, **overrides}, content_type='application/json'
+        )
+
+    def _status(self) -> str:
+        return Webhook.objects.get(order_id=PAYLOAD['order_id']).execution_status
+
+
+class RetryClaimTests(WebhookPostMixin, TestCase):
+    """A rejected alert is retried by exactly one request."""
+
+    def setUp(self) -> None:
+        """Leave one alert REJECTED, which is the only retryable status."""
+        super().setUp()
+        self.execute_order.side_effect = ClientError(400, -1013, 'LOT_SIZE', None)
+        self._post()
+        self.execute_order.reset_mock(side_effect=True)
+        self.assertEqual(self._status(), STATUS.REJECTED)
+
+    def test_concurrent_retry_places_one_order(self) -> None:
+        """Two retries that both read REJECTED must not both reach the exchange.
+
+        The second retry runs to completion inside the first one's validation,
+        after the first has read the row: the interleaving two workers produce.
+        """
+        real_is_valid = views.WebhookSerializer.is_valid
+        inner_statuses: list[int] = []
+
+        def interleave(serializer: Any, **kwargs: Any) -> bool:  # noqa: ANN401
+            if not inner_statuses:
+                inner_statuses.append(0)
+                inner_statuses[0] = self._post().status_code
+            return real_is_valid(serializer, **kwargs)
+
+        with patch.object(views.WebhookSerializer, 'is_valid', interleave):
+            outer = self._post()
+
+        self.assertEqual(self.execute_order.call_count, 1)
+        self.assertEqual((inner_statuses[0], outer.status_code), (201, 409))
+        self.assertEqual(self._status(), STATUS.EXECUTED)
+
+    def test_invalid_retry_stays_retryable(self) -> None:
+        """A malformed retry must not consume the claim."""
+        self.assertEqual(self._post(size='not-a-number').status_code, 400)
+        self.assertEqual(self._status(), STATUS.REJECTED)
+
+    def test_failed_save_releases_the_claim(self) -> None:
+        """No order was sent, so the alert must remain retryable."""
+        with patch.object(
+            views.WebhookSerializer, 'save', side_effect=OperationalError('locked')
+        ):
+            self.assertEqual(self._post().status_code, 500)
+        self.execute_order.assert_not_called()
+        self.assertEqual(self._status(), STATUS.REJECTED)
