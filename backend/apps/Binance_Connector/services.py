@@ -15,6 +15,7 @@ logger = logging.getLogger('project')
 # whenever they arrive with a 4xx status, exactly like an outright refusal.
 UNKNOWN_OUTCOME_CODES = frozenset({-1000, -1006, -1007})
 HTTP_REQUEST_TIMEOUT = 408
+UNKNOWN_OUTCOME_MESSAGE = 'Order outcome unknown; reconcile before resubmitting.'
 
 
 def outcome_is_unknown(error: Exception) -> bool:
