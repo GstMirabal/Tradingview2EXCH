@@ -1,6 +1,8 @@
 """Regression tests for the defects fixed in Sprint #005.
 
-Each was observed to fail, by assertion, against the code it repairs.
+Each was observed to fail, by assertion, against the code it repairs. The two
+classes at the end guard behaviour that already worked: they were observed to
+fail against a copy with that behaviour removed.
 """
 
 from typing import Any
@@ -9,8 +11,9 @@ from unittest.mock import patch
 import requests
 from binance.error import ClientError, ServerError
 from django.core.cache import cache
-from django.db import OperationalError
-from django.test import TestCase
+from django.db import OperationalError, connection
+from django.test import TestCase, TransactionTestCase
+from rest_framework.validators import UniqueValidator
 
 from apps.Webhook_Receiver import views
 from apps.Webhook_Receiver.models import Webhook
@@ -189,3 +192,35 @@ class OrderIdLookupTests(WebhookPostMixin, TestCase):
         self.assertEqual(self._post().status_code, 201)
         self.assertEqual(self._post(order_id=' ALERT-5 ').status_code, 409)
         self.assertEqual(self.execute_order.call_count, 1)
+
+
+class ExchangeCallTransactionTests(WebhookPostMixin, TransactionTestCase):
+    """The alert is committed before the exchange is called."""
+
+    def test_exchange_is_called_outside_any_transaction(self) -> None:
+        """Otherwise a worker killed mid-call would roll back the PENDING row."""
+        in_transaction = []
+
+        def record(**_: Any) -> dict:  # noqa: ANN401
+            in_transaction.append(connection.in_atomic_block)
+            return {'orderId': 1, 'status': 'FILLED'}
+
+        self.execute_order.side_effect = record
+        self.assertEqual(self._post().status_code, 201)
+        self.assertEqual(in_transaction, [False])
+
+
+class NewAlertRaceTests(WebhookPostMixin, TestCase):
+    """Of two simultaneous alerts with one `order_id`, one is refused."""
+
+    def test_loser_at_the_database_gets_409(self) -> None:
+        """The rival is stored after both the lookup and the validation."""
+        self._post()
+        self.execute_order.reset_mock()
+        with (
+            patch.object(views, '_find_alert', return_value=None),
+            patch.object(UniqueValidator, '__call__', return_value=None),
+        ):
+            response = self._post()
+        self.assertEqual(response.status_code, 409)
+        self.execute_order.assert_not_called()
