@@ -1,5 +1,5 @@
 # .ruff.toml - Enforcement for .agents compliance
-target-version = "py312"
+target-version = "py313"
 line-length = 88
 exclude = [".agents", "venv", "__pycache__"]
 
