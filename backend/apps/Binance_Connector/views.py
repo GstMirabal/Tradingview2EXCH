@@ -15,6 +15,36 @@ from .services import UNKNOWN_OUTCOME_MESSAGE, binance_service, outcome_is_unkno
 logger = logging.getLogger('project')
 
 
+def _failed_order_response(error: Exception) -> Response:
+    """Build the response for an order that did not complete.
+
+    Must be called from an `except` block, so the traceback reaches the log.
+
+    Args:
+        error: The exception raised while placing the order.
+
+    Returns:
+        504 when the order may have executed, 400 when the exchange refused it,
+        500 on any other failure.
+    """
+    if outcome_is_unknown(error):
+        logger.exception('Order outcome unknown, reconcile before resubmitting')
+        return Response(
+            {'error': UNKNOWN_OUTCOME_MESSAGE},
+            status=status.HTTP_504_GATEWAY_TIMEOUT,
+        )
+    if isinstance(error, ClientError):
+        return Response(
+            {'error': f'Binance Client Error: {error.error_message}'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    logger.exception('Internal server error')
+    return Response(
+        {'error': 'Internal server error.'},
+        status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+    )
+
+
 class BinanceParamsView(APIView):
     """API view to handle direct Binance order submissions.
 
@@ -95,22 +125,7 @@ class BinanceParamsView(APIView):
             )
         # API boundary: never leak a 500 traceback, always log + respond JSON.
         except Exception as e:  # noqa: BLE001
-            if outcome_is_unknown(e):
-                logger.exception('Order outcome unknown, reconcile before resubmitting')
-                return Response(
-                    {'error': UNKNOWN_OUTCOME_MESSAGE},
-                    status=status.HTTP_504_GATEWAY_TIMEOUT,
-                )
-            if isinstance(e, ClientError):
-                return Response(
-                    {'error': f'Binance Client Error: {e.error_message}'},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            logger.exception('Internal server error')
-            return Response(
-                {'error': 'Internal server error.'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+            return _failed_order_response(e)
 
 
 class BinanceStatusView(APIView):
