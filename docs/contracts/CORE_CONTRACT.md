@@ -47,8 +47,12 @@ access control on the endpoint that places orders.
 | :--- | :--- |
 | `request.method` is `POST` | `False`, with no logging |
 | `[django_settings].WEBHOOK_PASSPHRASE` is configured and non-empty | `False`, and a `WARNING` is logged. **Fails closed** |
+| The parsed body is a JSON object | `False`, with no logging |
 | `request.data['passphrase']` is a `str` | `False`, with no logging |
 | That value matches, compared with `hmac.compare_digest` | `False`, and a `WARNING` logs the rejected attempt with `REMOTE_ADDR` |
+
+Both values are compared as UTF-8 bytes, so a non-ASCII passphrase can be
+configured, and one that does not match is denied like any other.
 
 The comparison is constant-time, so a wrong passphrase leaks no information
 about how much of it was right.

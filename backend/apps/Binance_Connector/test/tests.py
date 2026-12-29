@@ -1,16 +1,17 @@
 from decimal import Decimal
 from unittest.mock import Mock, patch
 
-from binance.error import ClientError
+import requests
+from binance.error import ClientError, ServerError
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
 from ..models import BinanceParams
 from ..serializers import BinanceParamsSerializer
-from ..services import BinanceService, binance_service
+from ..services import BinanceService, binance_service, outcome_is_unknown
 
 User = get_user_model()
 
@@ -210,6 +211,21 @@ class BinanceParamsViewTests(APITestCase):
         response = self.client.post(self.url, self.valid_payload, format='json')
         self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+    def test_staff_unknown_outcome_returns_504(self) -> None:
+        """An order that may have executed must not read as refused."""
+        self.client.login(username='staffuser', password='TestPassword123!')
+        for error in (
+            ClientError(400, -1007, 'Timeout', None),
+            requests.ReadTimeout('no answer'),
+        ):
+            with (
+                self.subTest(error=repr(error)),
+                patch('binance.spot.Spot.new_order_test', side_effect=error),
+            ):
+                response = self.client.post(self.url, self.valid_payload, format='json')
+                self.assertEqual(response.status_code, status.HTTP_504_GATEWAY_TIMEOUT)
+                self.assertIn('reconcile', response.data['error'])
+
 
 class BinanceStatusViewTests(APITestCase):
     """Tests for BinanceStatusView."""
@@ -248,6 +264,66 @@ class BinanceStatusViewTests(APITestCase):
         self.assertEqual(response.data['system_status'], {'status': 0})
         self.assertEqual(response.data['user_assets'], {'assets': []})
 
+    def test_status_outage_returns_503(self) -> None:
+        """A failed check answers 503 and says which half failed."""
+        self.client.login(username='staffuser', password='TestPassword123!')
+        for system_status, user_assets in (
+            (None, []),
+            ({'status': 0}, None),
+            (None, None),
+        ):
+            with (
+                self.subTest(system_status=system_status, user_assets=user_assets),
+                patch('apps.Binance_Connector.views.binance_service') as service,
+            ):
+                service.get_system_status.return_value = system_status
+                service.get_user_assets.return_value = user_assets
+                response = self.client.get(self.url)
+                self.assertEqual(
+                    response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE
+                )
+                self.assertEqual(
+                    response.data,
+                    {'system_status': system_status, 'user_assets': user_assets},
+                )
+
+    def test_empty_account_is_not_an_outage(self) -> None:
+        """An empty asset list is a successful answer."""
+        self.client.login(username='staffuser', password='TestPassword123!')
+        with patch('apps.Binance_Connector.views.binance_service') as service:
+            service.get_system_status.return_value = {'status': 0}
+            service.get_user_assets.return_value = []
+            response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+
+class OutcomeIsUnknownTests(SimpleTestCase):
+    """Tests for the predicate separating a refusal from an unknown outcome."""
+
+    def test_undetermined_failures_are_unknown(self) -> None:
+        """Any failure that may hide an executed order counts as unknown."""
+        for error in (
+            ClientError(400, -1000, 'unknown', None),
+            ClientError(400, -1006, 'unexpected response', None),
+            ClientError(400, -1007, 'timeout', None),
+            ClientError(408, None, 'request timeout', None),
+            ServerError(503, 'unavailable'),
+            requests.ReadTimeout('no answer'),
+            requests.ConnectionError('reset'),
+        ):
+            with self.subTest(error=repr(error)):
+                self.assertTrue(outcome_is_unknown(error))
+
+    def test_refusals_and_local_errors_are_not_unknown(self) -> None:
+        """A refusal, or an error raised before sending, is not undetermined."""
+        for error in (
+            ClientError(400, -1013, 'Filter failure: LOT_SIZE', None),
+            ClientError(401, -2015, 'Invalid API-key', None),
+            ValueError('Binance API credentials missing.'),
+        ):
+            with self.subTest(error=repr(error)):
+                self.assertFalse(outcome_is_unknown(error))
+
 
 class BinanceServiceTests(TestCase):
     """Tests for the BinanceService Service Layer, independent of the view."""
@@ -280,6 +356,12 @@ class BinanceServiceTests(TestCase):
         self.assertEqual(response, {'msg': 'ok'})
         mock_new_order.assert_called_once()
 
+    def test_client_timeout_is_shorter_than_the_worker_timeout(self) -> None:
+        """Without one, gunicorn kills the worker at 30 s and nothing is recorded."""
+        timeout = self.service.client.timeout
+        self.assertIsNotNone(timeout)
+        self.assertLess(timeout, 30)
+
     def test_missing_credentials_raises_value_error(self) -> None:
         """Accessing the client without credentials fails fast."""
         self.service.api_key = None
@@ -299,6 +381,22 @@ class BinanceServiceTests(TestCase):
     def test_get_system_status_failure_returns_none(self, mock_status: Mock) -> None:
         """A failed system status call returns None instead of raising."""
         self.assertIsNone(self.service.get_system_status())
+
+    def test_unreachable_exchange_returns_none(self) -> None:
+        """Losing the connection is a failed check, not an unhandled error."""
+        for method, sdk_call in (
+            ('get_system_status', 'binance.spot.Spot.system_status'),
+            ('get_user_assets', 'binance.spot.Spot.user_asset'),
+        ):
+            with (
+                self.subTest(method=method),
+                patch(sdk_call, side_effect=requests.ConnectionError('down')),
+            ):
+                try:
+                    result = getattr(self.service, method)()
+                except requests.ConnectionError:
+                    self.fail(f'{method} let the connection error escape')
+                self.assertIsNone(result)
 
     @patch('binance.spot.Spot.user_asset', return_value={'assets': []})
     def test_get_user_assets_success(self, mock_assets: Mock) -> None:

@@ -1,13 +1,47 @@
 import logging
 from typing import Any
 
-from binance.error import ClientError
+import requests
+from binance.error import ClientError, ServerError
 from binance.spot import Spot as BinanceClient
 from django.conf import settings
 
 from config.settings import config
 
 logger = logging.getLogger('project')
+
+# Binance documents these codes as "execution status unknown": -1000 UNKNOWN,
+# -1006 UNEXPECTED_RESP and -1007 TIMEOUT. The SDK raises them as ClientError
+# whenever they arrive with a 4xx status, exactly like an outright refusal.
+UNKNOWN_OUTCOME_CODES = frozenset({-1000, -1006, -1007})
+HTTP_REQUEST_TIMEOUT = 408
+
+# Seconds to wait for each address tried and for the answer; the SDK waits forever
+# by default. The worker timeout in entrypoint.sh must exceed the sum, or the
+# worker is killed before the failure is recorded.
+REQUEST_TIMEOUT_SECONDS = 10
+
+UNKNOWN_OUTCOME_MESSAGE = 'Order outcome unknown; reconcile before resubmitting.'
+
+
+def outcome_is_unknown(error: Exception) -> bool:
+    """Tell whether a failed order call leaves the order's fate undetermined.
+
+    Resending an order whose first attempt may have executed risks a second
+    real order, so callers must not report such a failure as a refusal.
+
+    Args:
+        error: The exception raised by the exchange call.
+
+    Returns:
+        True when the order may have executed despite the error.
+    """
+    if isinstance(error, ClientError):
+        return (
+            error.error_code in UNKNOWN_OUTCOME_CODES
+            or error.status_code == HTTP_REQUEST_TIMEOUT
+        )
+    return isinstance(error, (ServerError, requests.RequestException))
 
 
 class BinanceService:
@@ -38,7 +72,10 @@ class BinanceService:
                 logger.error('Binance API credentials missing.')
                 raise ValueError('Binance API credentials missing.')
             self._client = BinanceClient(
-                self.api_key, self.api_secret, base_url=self.base_url
+                self.api_key,
+                self.api_secret,
+                base_url=self.base_url,
+                timeout=REQUEST_TIMEOUT_SECONDS,
             )
         return self._client
 
@@ -47,7 +84,8 @@ class BinanceService:
     ) -> dict[str, Any]:
         """Execute a buy or sell order on Binance.
 
-        Uses `new_order_test` in DEBUG mode, and a real order in production.
+        Places a real order only when `settings.BINANCE_LIVE_TRADING` is true;
+        otherwise validates it with `new_order_test`, which never executes.
 
         Args:
             symbol: The trading pair symbol (e.g. 'BTCUSDT').
@@ -101,8 +139,9 @@ class BinanceService:
         """
         try:
             return self.client.system_status()
-        except ClientError as e:
-            logger.error('Error checking system status: %s', e)
+        # Fault boundary: any failure means "the check failed" to the caller.
+        except Exception:  # noqa: BLE001
+            logger.exception('Error checking system status')
             return None
 
     def get_user_assets(self) -> dict[str, Any] | None:
@@ -113,8 +152,9 @@ class BinanceService:
         """
         try:
             return self.client.user_asset()
-        except ClientError as e:
-            logger.error('Error getting user assets: %s', e)
+        # Fault boundary: any failure means "the check failed" to the caller.
+        except Exception:  # noqa: BLE001
+            logger.exception('Error getting user assets')
             return None
 
 

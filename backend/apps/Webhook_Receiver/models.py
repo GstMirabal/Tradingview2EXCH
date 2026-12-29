@@ -14,7 +14,7 @@ class Webhook(models.Model):
         blocked and needs a human.
         """
 
-        PENDING = 'PENDING', 'Received, exchange not yet called'
+        PENDING = 'PENDING', 'Received; no outcome recorded'
         EXECUTED = 'EXECUTED', 'Accepted by the exchange'
         REJECTED = 'REJECTED', 'Refused by the exchange; safe to retry'
         UNKNOWN = 'UNKNOWN', 'Call failed without proving non-execution'

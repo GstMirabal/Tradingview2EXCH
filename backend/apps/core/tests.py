@@ -138,6 +138,43 @@ class HasWebhookPassphraseTests(TestCase):
         request.data = {'passphrase': ['not', 'a', 'string']}
         self.assertFalse(self.permission.has_permission(request, None))
 
+    def _assert_denied(self, body: object) -> None:
+        """Assert that a body is denied without raising.
+
+        Args:
+            body: The parsed JSON body of the request.
+        """
+        request = self.factory.post('/webhook-receiver/webhook/')
+        request.data = body
+        config = {'django_settings': {'WEBHOOK_PASSPHRASE': 'correct-horse'}}
+        with patch('apps.core.permissions.config', config):
+            try:
+                granted = self.permission.has_permission(request, None)
+            except Exception as error:  # noqa: BLE001
+                self.fail(f'{body!r} raised {error!r} instead of being denied')
+        self.assertFalse(granted)
+
+    def test_unencodable_passphrase_is_denied(self) -> None:
+        """Non-ASCII text, and a lone surrogate, are wrong rather than fatal."""
+        for passphrase in ('contraseña', '\ud800'):
+            with self.subTest(passphrase=ascii(passphrase)):
+                self._assert_denied({'passphrase': passphrase})
+
+    def test_non_object_passphrase_body_is_denied(self) -> None:
+        """JSON allows a body that is not an object; it carries no passphrase."""
+        for body in ([1], 'text', 7, None):
+            with self.subTest(body=body):
+                self._assert_denied(body)
+
+    @patch(
+        'apps.core.permissions.config',
+        {'django_settings': {'WEBHOOK_PASSPHRASE': 'contraseña'}},
+    )
+    def test_non_ascii_passphrase_can_be_configured(self) -> None:
+        """A matching non-ASCII passphrase is accepted."""
+        request = self._make_post_request('contraseña')
+        self.assertTrue(self.permission.has_permission(request, None))
+
 
 class PasswordComplexityValidatorTests(TestCase):
     """Tests for each individual rule of the custom password validator."""

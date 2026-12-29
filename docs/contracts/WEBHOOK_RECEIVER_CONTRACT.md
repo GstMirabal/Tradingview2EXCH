@@ -51,10 +51,11 @@ for the record and never leave this system.
 | Status | Meaning | Body |
 | :--- | :--- | :--- |
 | `201` | Alert persisted and accepted by Binance. | `{"message": "...", "exchange_response": <raw Binance payload>}` |
-| `400` | Invalid payload, a repeated `order_id`, or Binance rejected the order. | Serializer errors, or `{"error": "Binance Client Error: ..."}` |
+| `400` | Invalid payload, or Binance refused the order. Also a new alert whose `order_id` another request stored while this one was being validated: the body then names `order_id`, and no order is sent. | Serializer errors, or `{"error": "Binance Client Error: ..."}` |
 | `403` | Missing, malformed or incorrect `passphrase`; or the method is not `POST`. | DRF permission denial. |
-| `409` | Two concurrent requests carried the same `order_id`; the database constraint caught the loser. | `{"error": "This order_id has already been processed."}` |
+| `409` | A repeated `order_id` that is not retryable, or the loser of two concurrent requests for the same alert. | `{"error": "This order_id has already been processed."}`, plus `execution_status` when the alert was already stored |
 | `500` | Anything else. The message is fixed and carries no internal detail. | `{"error": "Internal error processing webhook."}` |
+| `504` | The order may or may not have executed. The alert is stored as `UNKNOWN`; reconcile against the exchange before resubmitting. | `{"error": "Order outcome unknown; reconcile before resubmitting."}` |
 
 `400` covers two unrelated situations — a malformed payload and an order Binance
 refused. A caller tells them apart by body shape, not by status.
@@ -87,10 +88,22 @@ what happened to the first attempt. Each alert carries an `execution_status`:
 
 | Status | Meaning | A repeated `order_id` is |
 | :--- | :--- | :--- |
-| `PENDING` | Received; the exchange call has not returned | Refused, `409` |
+| `PENDING` | Received; the exchange call has not returned, or its outcome could not be stored | Refused, `409` |
 | `EXECUTED` | The exchange accepted the order | Refused, `409` |
 | `REJECTED` | The exchange answered and refused it | **Accepted** — the order provably did not execute, so it is retried on the same row |
 | `UNKNOWN` | The call failed without proving non-execution | Refused, `409` |
+
+Of several concurrent retries of one `REJECTED` alert, exactly one reaches the
+exchange; the others get `409`. A retry with an invalid payload gets `400` and
+leaves the alert `REJECTED`.
+
+A failure counts as undetermined when it is a timeout, a lost connection, an
+HTTP 5xx or 408, or one of the Binance codes `-1000`, `-1006` and `-1007`. The
+time limits are in `BINANCE_CONNECTOR_CONTRACT.md`, *Service layer*.
+
+When the database cannot store the outcome, the response still reports it: a
+`201` then says the status could not be recorded. The alert stays `PENDING`,
+which blocks a resend, and the log carries the outcome.
 
 `UNKNOWN` is the case worth understanding. A timeout means the request may have
 reached Binance and filled, with only the response lost. Resending would risk a
@@ -112,7 +125,7 @@ single shared passphrase and no identity, that is effectively per IP.
 | :--- | :--- |
 | `[django_settings].WEBHOOK_PASSPHRASE` | Unset, the permission class denies every request and logs a warning. It fails closed. |
 | `[binance].API_KEY`, `[binance].API_SECRET` | Read once at import, when the module-level `binance_service` is constructed. Rotating them requires a process restart. |
-| `DEBUG` set deliberately | It selects between a dry run and a live order. See *Execution mode*. |
+| `[binance].LIVE_TRADING` set deliberately | It selects between a dry run and a live order. See *Execution mode*. |
 
 ---
 *Extracted against `views.py`, `serializers.py`, `models.py` and

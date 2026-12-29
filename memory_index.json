@@ -1,6 +1,6 @@
 {
-  "last_update": "2026-10-26",
-  "sprint_id": "004",
+  "last_update": "2026-12-29",
+  "sprint_id": "005",
   "_schema": "Entries are summary-only Knowledge Items (agents.md §4). Only routing_class host is indexed here; nucleus-class items are drafted in docs/audits/AGENTS_UPSTREAM_FINDINGS.md.",
   "items": [
     {
@@ -21,6 +21,21 @@
     {
       "id": "KI-004-6",
       "summary": "Inside the session sandbox gh and pip fail with TLS OSStatus -26276, so GitHub API and PyPI calls must run outside the sandbox.",
+      "routing_class": "host"
+    },
+    {
+      "id": "KI-005-2",
+      "summary": "Before accepting a dependency bump, query OSV for the target version and not only the current one: Dependabot PR #31 raises Django to 6.1.2, which still carries the critical advisory GHSA-c7wh-8726-4mmj.",
+      "routing_class": "host"
+    },
+    {
+      "id": "KI-005-6",
+      "summary": "The sandbox $TMPDIR is shared by concurrent sessions and another session overwrote a script there, so keep scripts in the session scratchpad directory.",
+      "routing_class": "host"
+    },
+    {
+      "id": "KI-005-8",
+      "summary": "Run make -f .agents/Makefile graphify-update before writing which container needs a C4 Level 3 section, because the densest container changes with the code.",
       "routing_class": "host"
     }
   ]

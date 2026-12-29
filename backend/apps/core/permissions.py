@@ -1,5 +1,6 @@
 import hmac
 import logging
+from collections.abc import Mapping
 
 from rest_framework import permissions
 from rest_framework.request import Request
@@ -40,13 +41,22 @@ class HasWebhookPassphrase(permissions.BasePermission):
             )
             return False
 
+        # A JSON body may be a list or a scalar, which has no fields to read.
+        if not isinstance(request.data, Mapping):
+            return False
+
         provided_passphrase = request.data.get('passphrase')
 
         if not isinstance(provided_passphrase, str):
             return False
 
-        # Constant-time comparison avoids leaking the passphrase via timing.
-        if hmac.compare_digest(provided_passphrase, required_passphrase):
+        # Constant-time comparison avoids leaking the passphrase via timing. It
+        # takes bytes because `compare_digest` raises on non-ASCII text, and
+        # `surrogatepass` because JSON may carry a surrogate UTF-8 cannot encode.
+        if hmac.compare_digest(
+            provided_passphrase.encode('utf-8', 'surrogatepass'),
+            required_passphrase.encode('utf-8', 'surrogatepass'),
+        ):
             return True
 
         remote_addr = request.META.get('REMOTE_ADDR')

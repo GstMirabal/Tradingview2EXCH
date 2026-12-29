@@ -1,0 +1,9 @@
+{
+  "nodes": 16016,
+  "edges": 28247,
+  "communities": 1069,
+  "source": "graphify-out/graph.json",
+  "sprint": 5,
+  "built_at_commit": "15d8ffd",
+  "note": "Built with `make -f .agents/Makefile graphify-update`, exit 0. The counts include the .agents submodule, so they are not comparable with the 3287 nodes recorded in Sprint 004."
+}

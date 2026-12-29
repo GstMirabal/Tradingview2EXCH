@@ -1,21 +1,160 @@
 import logging
 
 from binance.error import ClientError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.Binance_Connector.services import binance_service
+from apps.Binance_Connector.services import (
+    UNKNOWN_OUTCOME_MESSAGE,
+    binance_service,
+    outcome_is_unknown,
+)
 from apps.core.permissions import HasWebhookPassphrase
 
 from .models import Webhook
 from .serializers import WebhookSerializer
 
 logger = logging.getLogger('project')
+
+ORDER_ACCEPTED = 'Webhook received and processed by exchange'
+ORDER_ACCEPTED_UNRECORDED = (
+    'Order accepted by the exchange, but its status could not be recorded; '
+    'do not resubmit it.'
+)
+
+
+def _find_alert(raw_order_id: object) -> Webhook | None:
+    """Look up the stored alert a request refers to.
+
+    Args:
+        raw_order_id: The `order_id` exactly as the request carries it.
+
+    Returns:
+        The stored alert, or None. A value the field refuses matches nothing
+        here; the serializer then reports it as a 400.
+    """
+    try:
+        order_id = serializers.CharField().run_validation(raw_order_id)
+    except serializers.ValidationError:
+        return None
+    return Webhook.objects.filter(order_id=order_id).first()
+
+
+def _claim_retry(alert: Webhook) -> bool:
+    """Take the exclusive right to retry a REJECTED alert.
+
+    The conditional UPDATE is what makes a retry exclusive: of several requests
+    that read the same REJECTED row, only one can move it to PENDING.
+
+    Args:
+        alert: The row to claim.
+
+    Returns:
+        False when another request claimed it first.
+    """
+    claimed = Webhook.objects.filter(
+        pk=alert.pk, execution_status=Webhook.ExecutionStatus.REJECTED
+    ).update(execution_status=Webhook.ExecutionStatus.PENDING)
+    return claimed == 1
+
+
+def _persist_alert(
+    serializer: WebhookSerializer, existing: Webhook | None
+) -> Webhook | None:
+    """Record the alert as PENDING, claiming the row first when it is a retry.
+
+    Claim and save share a transaction, so a failed save leaves the alert
+    retryable.
+
+    Args:
+        serializer: The already validated alert.
+        existing: The REJECTED row being retried, or None for a new alert.
+
+    Returns:
+        The saved alert, or None when another request claimed the retry first.
+
+    Raises:
+        IntegrityError: If a concurrent request created the same `order_id`.
+    """
+    with transaction.atomic():
+        if existing and not _claim_retry(existing):
+            return None
+        return serializer.save(execution_status=Webhook.ExecutionStatus.PENDING)
+
+
+def _record_outcome(webhook: Webhook, outcome: Webhook.ExecutionStatus) -> bool:
+    """Store what happened to the order, without hiding it if that fails.
+
+    Args:
+        webhook: The alert whose exchange call has finished.
+        outcome: The status to store.
+
+    Returns:
+        False when the database refused it. The alert then stays PENDING, which
+        blocks a resend, and the log carries the outcome.
+    """
+    webhook.execution_status = outcome
+    try:
+        webhook.save(update_fields=['execution_status'])
+    except Exception:  # noqa: BLE001
+        logger.exception(
+            'Outcome %s of order_id %s could not be recorded; the alert stays '
+            'PENDING and blocked pending manual reconciliation',
+            outcome,
+            webhook.order_id,
+        )
+        return False
+    return True
+
+
+def _failed_order_response(webhook: Webhook, error: Exception) -> Response:
+    """Record why the exchange call failed and build the matching response.
+
+    Must be called from an `except` block, so the traceback reaches the log.
+
+    Args:
+        webhook: The alert whose order failed.
+        error: The exception raised by the exchange call.
+
+    Returns:
+        400 when the exchange refused the order, 504 when the order may have
+        executed, 500 on any other failure.
+    """
+    unknown = outcome_is_unknown(error)
+    if isinstance(error, ClientError) and not unknown:
+        # The exchange answered and refused. The order provably did not
+        # execute, so this alert stays retryable.
+        logger.warning(
+            'Order rejected by Binance: %s (%s)', webhook.order_id, error.error_message
+        )
+        _record_outcome(webhook, Webhook.ExecutionStatus.REJECTED)
+        return Response(
+            {'error': f'Binance Client Error: {error.error_message}'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    # Anything else leaves it unproven whether the order reached the exchange.
+    # Resending could place a second real order, so it is NOT reopened.
+    logger.exception(
+        'Webhook processing failed with an undetermined outcome; '
+        'order_id %s is blocked pending manual reconciliation',
+        webhook.order_id,
+    )
+    _record_outcome(webhook, Webhook.ExecutionStatus.UNKNOWN)
+    if unknown:
+        return Response(
+            {'error': UNKNOWN_OUTCOME_MESSAGE},
+            status=status.HTTP_504_GATEWAY_TIMEOUT,
+        )
+    return Response(
+        {'error': 'Internal error processing webhook.'},
+        status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+    )
 
 
 class WebhookReceivedView(APIView):
@@ -88,9 +227,10 @@ class WebhookReceivedView(APIView):
         ),
         responses={
             201: 'Webhook successfully processed and sent to exchange',
-            400: 'Bad Request (including a duplicate order_id)',
-            409: 'Duplicate order_id (concurrent race at the database level)',
+            400: 'Invalid payload, or order refused by the exchange',
+            409: 'Repeated order_id that is not retryable, or a lost race',
             500: 'Internal Server Error',
+            504: 'Order outcome unknown; reconcile before resubmitting',
         },
         operation_id='Receive Webhook',
     )
@@ -104,26 +244,21 @@ class WebhookReceivedView(APIView):
             request: The incoming DRF request carrying the alert payload.
 
         Returns:
-            201 with the Binance response on success, 400 on invalid payload
-            (including a repeated `order_id` — `order_id`'s `unique=True`
-            gives every ModelSerializer an automatic uniqueness check, which
-            rejects a TradingView webhook retry before it ever reaches
-            Binance) or a Binance client error, 500 on an unexpected failure.
+            201 with the Binance response on success; 400 on an invalid payload
+            or a refused order; 409 on a repeated `order_id` that is not
+            retryable, or when a concurrent request won the race for it; 504
+            when the order may have executed; 500 on an unexpected failure.
         """
-        order_id = request.data.get('order_id')
-
         # A repeated order_id is usually TradingView redelivering an alert it
         # already sent, and refusing it is what stops a second real order. It
         # is also what a legitimate retry looks like after the exchange refused
         # the first attempt — and until Sprint #003 both were refused alike, so
         # a trade Binance rejected could never be placed at all.
-        existing = (
-            Webhook.objects.filter(order_id=order_id).first() if order_id else None
-        )
+        existing = _find_alert(request.data.get('order_id'))
         if existing and existing.execution_status != Webhook.ExecutionStatus.REJECTED:
             logger.warning(
                 'Duplicate order_id rejected: %s (status=%s)',
-                order_id,
+                existing.order_id,
                 existing.execution_status,
             )
             return Response(
@@ -146,12 +281,17 @@ class WebhookReceivedView(APIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            webhook = serializer.save(execution_status=Webhook.ExecutionStatus.PENDING)
+            webhook = _persist_alert(serializer, existing)
         except IntegrityError:
-            # A race between two concurrent requests both passing the check
-            # above before either commits. The UNIQUE constraint is the real
-            # guarantee.
-            logger.warning('Duplicate order_id rejected in a race: %s', order_id)
+            webhook = None
+        if webhook is None:
+            # Two concurrent requests both passed the check above. For a new
+            # alert the UNIQUE constraint stops the loser; for a retry, the
+            # conditional claim does.
+            logger.warning(
+                'Duplicate order_id rejected in a race: %s',
+                serializer.validated_data['order_id'],
+            )
             return Response(
                 {'error': 'This order_id has already been processed.'},
                 status=status.HTTP_409_CONFLICT,
@@ -164,43 +304,13 @@ class WebhookReceivedView(APIView):
                 order_type=serializer.data.get('type'),
                 quantity=serializer.data.get('size'),
             )
-        except ClientError as e:
-            # The exchange answered and refused. The order provably did not
-            # execute, so this alert stays retryable.
-            webhook.execution_status = Webhook.ExecutionStatus.REJECTED
-            webhook.save(update_fields=['execution_status'])
-            logger.warning(
-                'Order rejected by Binance, retry allowed: %s (%s)',
-                order_id,
-                e.error_message,
-            )
-            return Response(
-                {'error': f'Binance Client Error: {e.error_message}'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
         # API boundary: never leak a 500 traceback, always log + respond JSON.
-        except Exception:  # noqa: BLE001
-            # Anything else — a timeout above all — leaves it unknown whether
-            # the order reached the exchange. Resending could place a second
-            # real order, so this one is NOT reopened for retry.
-            webhook.execution_status = Webhook.ExecutionStatus.UNKNOWN
-            webhook.save(update_fields=['execution_status'])
-            logger.exception(
-                'Webhook processing failed with an undetermined outcome; '
-                'order_id %s is blocked pending manual reconciliation',
-                order_id,
-            )
-            return Response(
-                {'error': 'Internal error processing webhook.'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+        except Exception as e:  # noqa: BLE001
+            return _failed_order_response(webhook, e)
 
-        webhook.execution_status = Webhook.ExecutionStatus.EXECUTED
-        webhook.save(update_fields=['execution_status'])
+        recorded = _record_outcome(webhook, Webhook.ExecutionStatus.EXECUTED)
+        message = ORDER_ACCEPTED if recorded else ORDER_ACCEPTED_UNRECORDED
         return Response(
-            {
-                'message': 'Webhook received and processed by exchange',
-                'exchange_response': response,
-            },
+            {'message': message, 'exchange_response': response},
             status=status.HTTP_201_CREATED,
         )

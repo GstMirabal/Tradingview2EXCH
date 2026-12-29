@@ -31,7 +31,7 @@ Every finding was reproduced by execution.
 | T-005 | Order parameters and full exchange responses logged at `INFO` | Medium | Partly fixed |
 | T-006 | `.env` and `config.toml` are world-readable | Low | Open |
 | T-007 | `ruff` selected neither security nor logging rules | Low | Fixed |
-| T-008 | Status endpoint cannot distinguish an outage from an empty account | Low | Open |
+| T-008 | Status endpoint cannot distinguish an outage from an empty account | Low | Fixed |
 | T-009 | Credentials are read once at import | Low | Documented |
 | T-010 | `new_order_test` runs against the production endpoint | Low | Documented |
 | **T-011** | The container ran a different Python from everything tested | Medium | **Fixed** |
@@ -171,13 +171,16 @@ Both are now enabled. Worth recording: under `S`, the production code came back
 **clean** — every finding was a hardcoded password in a test fixture. `G` found
 the thirteen calls in T-005.
 
-### T-008 · An outage looks like an empty account — Low
+### T-008 · An outage looks like an empty account — Low · **Fixed**
 
 `get_system_status()` and `get_user_assets()` catch `ClientError` and return
 `None`, and `GET /binance-connector/status/` answers `200` with those values
 either way. A caller reading `"user_assets": null` cannot tell whether the
 account is empty or the call failed — on an endpoint whose purpose is knowing
 whether things are working.
+
+Fixed in Sprint #005: the endpoint answers `503` when either value is `None`, and
+an unreachable exchange no longer raises (`2484971`, `a18eabf`).
 
 ### T-009 · Credentials are read once at import — Low · **Documented**
 

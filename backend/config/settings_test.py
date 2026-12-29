@@ -30,8 +30,11 @@ AUTH_PASSWORD_VALIDATORS = [  # noqa: F405
 # Argon2 is deliberately slow and the suite does not measure hashing strength.
 PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
 
-# DEBUG selects between `new_order_test` and a live `new_order`
-# (`docs/contracts/WEBHOOK_RECEIVER_CONTRACT.md`, *Execution mode*). Tests mock
-# the SDK client rather than relying on this, but a test run must never be one
-# misplaced mock away from a real order, so the dry-run branch is pinned here.
+# `BINANCE_LIVE_TRADING` selects between `new_order_test` and a live `new_order`
+# (`docs/contracts/WEBHOOK_RECEIVER_CONTRACT.md`, *Execution mode*), and it comes
+# from the developer's own config.toml. Tests mock the SDK client rather than
+# relying on this, but a test run must never be one misplaced mock away from a
+# real order, so the dry-run branch is pinned here.
+BINANCE_LIVE_TRADING = False
+
 DEBUG = True

@@ -2,9 +2,9 @@
 **File**: `docs/architecture/BINANCE_CONNECTOR_BLUEPRINT.md` (RA-06 Option B naming)
 **Status**: `RATIFIED`
 **Sprint of origin**: #000
-**Last Audit Sprint**: #003
-**Last Audit Date**: 2026-08-01
-**Last Audit Commit SHA**: 13868e0
+**Last Audit Sprint**: #005
+**Last Audit Date**: 2026-12-29
+**Last Audit Commit SHA**: eff9723
 
 ---
 
@@ -40,10 +40,10 @@ Data model (summary only):
 1. Client sends `POST /binance-connector/binance-params/` with `exchange`, `symbol`, `side`, `type`, `size`, authenticated as a Django staff user (`IsAdminUser`).
 2. `BinanceParamsSerializer` validates the payload; `validate_exchange` accepts `'BINANCE'` case-insensitively.
 3. `BinanceParamsView.post()` persists the validated record via `serializer.save()`.
-4. The view calls `binance_service.execute_order(...)`. `BinanceService.client` lazily instantiates a `binance.spot.Spot` client from `config['binance']['API_KEY']` / `API_SECRET`, raising `ValueError` if either is missing.
+4. The view calls `binance_service.execute_order(...)`. `BinanceService.client` lazily instantiates a `binance.spot.Spot` client from `config['binance']['API_KEY']` / `API_SECRET`, raising `ValueError` if either is missing. An SDK call waits `REQUEST_TIMEOUT_SECONDS` (10) for each address it tries to connect to, and again for the answer.
 5. If `settings.BINANCE_LIVE_TRADING` is `True`, `execute_order` calls `client.new_order(**params)` (a live order against `https://api1.binance.com`). Otherwise it calls `client.new_order_test(**params)` (dry-run validation, no real order). The setting is `False` unless `[binance].LIVE_TRADING` says otherwise, and `binance.W001` reports the key being absent altogether.
-6. The Binance response (or a caught `ClientError` / generic `Exception`) is returned to the caller as JSON.
-7. `GET /binance-connector/status/` (`BinanceStatusView`, also `IsAdminUser`) returns `BinanceService.get_system_status()` and `get_user_assets()` for operational checks.
+6. The Binance response is returned to the caller as JSON. On failure, `outcome_is_unknown` separates an order that may have executed (`HTTP 504`) from a refusal (`HTTP 400`); any other error is `HTTP 500`.
+7. `GET /binance-connector/status/` (`BinanceStatusView`, also `IsAdminUser`) returns `BinanceService.get_system_status()` and `get_user_assets()` for operational checks. Either is `None` when its call failed, for any reason, and the endpoint then answers `HTTP 503`.
 
 ## 5. Crosscutting Concepts
 - Service Layer: a single module-level instance `binance_service = BinanceService()` (bottom of `services.py`) is imported and reused by both this app's view and `apps.Webhook_Receiver.views` — a de facto singleton, not a Django-managed one.
@@ -67,4 +67,4 @@ Data model (summary only):
 | `new_order_test` vs `new_order` | Binance SDK's dry-run order-validation call vs. its live order-placement call; selected by `settings.BINANCE_LIVE_TRADING`. |
 
 ---
-*A module without a ratified Blueprint cannot enter Execution (agents.md §0). C4 Level 3 not required — only 3 containers exist under the declared `backend/apps/` root, under the 5-container safety floor (`rules/documentation_standard.md §2.1` points 6/8); Level 3 stays advisory-only for this project.*
+*A module without a ratified Blueprint cannot enter Execution (agents.md §0). C4 Level 3 not required — with fewer than 5 containers under `backend/apps/` only the one with the highest density qualifies (`rules/documentation_standard.md §2.1` point 6), and since Sprint #005 that is `Webhook_Receiver`.*
