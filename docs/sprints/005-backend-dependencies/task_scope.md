@@ -86,6 +86,8 @@ Audited: `git diff aacbcf0..16898a1`. `check_task_scope.py --current-sprint` exi
 
 | Finding | Severity | Resolution in the plan |
 | :--- | :--- | :--- |
-| R18: the D5 check (`sed`) exits 0 whatever the lines contain | S3 | Open; the human decides at Phase 5: apply, or carry to Phase 7 as `RECORD` |
+| R18: the D5 check (`sed`) exits 0 whatever the lines contain | S3 | Applied at approval: D5 check is now behavioural |
 
 **Round result**: opened R18 S3; highest S3; next human approval
+
+**Human decision**: 2026-12-29; approval

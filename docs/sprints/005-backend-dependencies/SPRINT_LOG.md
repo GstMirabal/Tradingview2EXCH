@@ -20,8 +20,8 @@ Unit status lives in `task_scope.md`.
 
 - [x] **Phase 1**: plan drafted; technical-debt search added at the human's request
 - [x] **Phase 3**: sprint opened with `session_state.py open-sprint --id 5`
-- [ ] **Phase 4**: assignments and rule audit
-- [ ] **Phase 5**: human approval
+- [x] **Phase 4**: assignments and rule audit
+- [x] **Phase 5**: human approval, 2026-12-29
 - [ ] **Phases 6-8**: execution, gates, closeout
 
 ---
@@ -149,8 +149,8 @@ Example (do not uncomment):
 ## ⚓ Documentation Entry Point Seal
 Closing the session state and certifying traceability.
 
-**Strategic Lock**: Sprint 005 open on `ai-sprint/005`; lock 1 pending human approval.
-**Next Phase**: Phase 5 human approval of `IMPLEMENTATION_PLAN.md`
+**Strategic Lock**: Sprint 005 open on `ai-sprint/005`; lock 1 closed by human approval on 2026-12-29.
+**Next Phase**: Phase 6 Execution
 
 <!-- A superseded Next Phase stays, reduced to one line naming what superseded it. -->
 

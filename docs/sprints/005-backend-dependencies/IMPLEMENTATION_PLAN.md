@@ -2,7 +2,7 @@
 
 **Canonical path**: `docs/sprints/005-backend-dependencies/IMPLEMENTATION_PLAN.md`
 **Branch**: `ai-sprint/005` · **Base**: `main` at `bd55b66`
-**Status**: `DRAFT`
+**Status**: `APPROVED`
 
 ---
 
@@ -57,7 +57,7 @@ Terminado cuando: las pruebas de los siete defectos pasan, la consulta OSV de `D
 | D2 | Aplicar las subidas como commits de `ai-sprint/005`, no fusionando las PR de Dependabot | Fusionar cada PR en `main` con `--admin`, como en el Sprint #004: salta un check obligatorio e incumple `RA-12` | `git merge-base --is-ancestor bd55b66 HEAD` → exit 0 |
 | D3 | Sustituir la configuración por defecto de CodeQL por `.github/workflows/codeql.yml`, ejecutado en toda PR, con jobs `Analyze (python)` y `Analyze (actions)` | Quitar `Analyze (python)` de los checks obligatorios: `main` perdería ese control | `test -f .github/workflows/codeql.yml` → exit 0 |
 | D4 | Escribir el C4 Level 3 de `backend/core` | Registrar que no aplica: `rules/documentation_standard.md` §2.1 punto 6 dice que el contenedor de mayor densidad califica siempre; el blueprint afirma lo contrario | `grep -q "C4 Level 3 — Component" docs/architecture/CORE_BLUEPRINT.md` → exit 0 |
-| D5 | Corregir el criterio del punto 5 del roadmap al cierre | Mantener "prints no WARN": `docs_freshness_check.py` emite el aviso siempre que un contenedor califica, sin mirar si el Level 3 existe, así que el criterio es inalcanzable desde el host | `sed -n 601,606p .agents/scripts/docs_freshness_check.py` → exit 0: el aviso se emite con la única condición de que haya contenedores calificados |
+| D5 | Corregir el criterio del punto 5 del roadmap al cierre | Mantener "prints no WARN": `docs_freshness_check.py` emite el aviso siempre que un contenedor califica, sin mirar si el Level 3 existe, así que el criterio es inalcanzable desde el host | Tras U9, `python3 .agents/scripts/docs_freshness_check.py . 5` sigue imprimiendo `C4 Level 3 required for:` aunque la sección exista; si deja de imprimirlo, D5 es falsa y U10 no se envía |
 | D6 | Reclamar el reintento con un `UPDATE` condicional (`REJECTED` → `PENDING`), después de `serializer.is_valid()` y antes de `serializer.save()`, y responder `409` si no afecta exactamente 1 fila. Un reintento con datos inválidos deja la fila en `REJECTED`. La reclamación y `save()` van en un mismo `transaction.atomic()`: si `save()` falla, la fila vuelve a `REJECTED`. La llamada a Binance queda fuera de la transacción, e `IntegrityError` se captura fuera del bloque | `select_for_update()`: SQLite, la única base soportada, lo ignora | `python -m pytest -q -k concurrent_retry` → exit 0 |
 | D7 | Definir en `services.py` la función `outcome_is_unknown(error)`: verdadera para `ServerError`, para `requests.RequestException` y para un `ClientError` con código `-1000`, `-1006` o `-1007`, o con HTTP 408. El webhook guarda esos casos como `UNKNOWN`, los registra con `logger.exception` y responde `504` con el texto "order outcome unknown; reconcile before resubmitting". Las demás excepciones inesperadas siguen en `UNKNOWN` con `500` | Tratar todo `ClientError` como `UNKNOWN`: volvería a bloquear los rechazos legítimos que T-001 liberó | `python -m pytest -q -k undetermined_client_error` → exit 0 |
 | D8 | `timeout=10` segundos en el cliente de Binance; el agotamiento cae en `UNKNOWN`, como ya hace toda excepción que no es `ClientError` | Dejarlo sin límite: supera el límite de 30 s del worker de gunicorn, que lo mata sin registrar el resultado | `python -m pytest -q -k client_timeout` → exit 0 |
@@ -222,9 +222,9 @@ La suite no puede ejecutarse en el árbol de trabajo desde el sandbox (KI-004-4)
 
 | Field | Value |
 | :--- | :--- |
-| **Approved by** | Pendiente |
-| **Date** | Pendiente |
-| **Plan commit at approval** | Pendiente |
+| **Approved by** | GstMirabal (chat, "Apruebo el plan") |
+| **Date** | 2026-12-29 |
+| **Plan commit at approval** | `a010313` |
 | **Remaining locks** | Active Sprint · QA + Tester verdicts · Human OK at close |
 
 *Phase 5 is a single attended human authorization. It MUST NOT be wrapped inside an
