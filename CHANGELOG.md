@@ -8,6 +8,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/) · Versioning: [SemVer](
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 ### Sprint #005 — Backend / Dependencies
 
 #### Security
