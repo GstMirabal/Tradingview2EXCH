@@ -24,7 +24,12 @@ Unit status lives in `task_scope.md`.
 - [x] **Phase 5**: human approval, 2026-12-29
 - [x] **Phase 6**: 27 units landed, 2026-12-29
 - [x] **Phase 7**: QA 2 rounds and Tester 1 round, all `RECORD`; every finding remediated
-- [ ] **Phase 8**: closeout documents written. `host_term_scan`: not run: no outbox. `NOTICE.md`: not applicable, no vendored third-party content. Pending the human: Heuristic Pulse Gate, then memory wipe, `release` and push
+- [x] **Phase 8**: closeout documents written. `host_term_scan`: not run: no outbox. `NOTICE.md`: not applicable, no vendored third-party content. Heuristic Pulse Gate approved by the human on 2026-12-29:
+  - `host`, indexed in `memory_index.json`: KI-005-2, KI-005-6, KI-005-8
+  - `nucleus`, drafted in `docs/audits/AGENTS_UPSTREAM_FINDINGS.md`: KI-005-1, KI-005-4
+  - `discard`: KI-005-3, KI-005-5, KI-005-7 (roadmap item 6)
+  - `memory_wipe`: `memory/telemetry/raw_errors.json` deleted; it held three commit messages the hooks refused, each corrected at once
+  - `rules_optimization`: skipped, no governance rule changed. `model_ledger_regen`: skipped, it writes inside the submodule (KI-004-5)
 
 ---
 
@@ -216,8 +221,8 @@ Example (do not uncomment):
 ## ⚓ Documentation Entry Point Seal
 Closing the session state and certifying traceability.
 
-**Strategic Lock**: Sprint 005 open on `ai-sprint/005`; lock 1 closed by human approval on 2026-12-29.
-**Next Phase**: Phase 8, Heuristic Pulse Gate (human confirmation of the KI list)
+**Strategic Lock**: Sprint 005 closed on `ai-sprint/005`.
+**Next Phase**: `/agents:deployment` for `ai-sprint/005`. Before the pull request the human disables CodeQL default setup; before the merge, the Docker volume check and abort criteria 2 and 3
 
 <!-- A superseded Next Phase stays, reduced to one line naming what superseded it. -->
 
