@@ -85,7 +85,11 @@ directly by `apps.Webhook_Receiver.views` as the module-level singleton
 | absent or `false` | `new_order_test` | Validated by Binance, never executed. |
 | `true` | `new_order` | **A live order.** |
 
-Every call gives up after 10 seconds. `outcome_is_unknown(error)` tells whether a
+A call waits up to 10 seconds for each address of the host it tries to connect
+to, and then 10 seconds for the answer. `entrypoint.sh` gives the gunicorn worker
+120 seconds, so the failure is recorded before the worker is killed.
+
+`outcome_is_unknown(error)` tells whether a
 failed order may still have executed; both order endpoints use it to choose
 between `400` and `504`.
 
