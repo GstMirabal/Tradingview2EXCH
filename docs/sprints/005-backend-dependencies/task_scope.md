@@ -7,33 +7,33 @@ the plan's Work row; units that share a file never overlap in time.
 
 | # | File | Operation | Risk | Assignee | Model | Effort | Est. cost | Suspend after | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| U3 | `.agents` | checkout | medium | `devops_agent` | haiku | low | 10101 |  | pending |
-| U1 | `requirements.txt` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | pending |
-| U2 | `requirements.txt` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | pending |
-| U27 | `requirements.txt` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | pending |
-| U23 | `backend/apps/Binance_Connector/services.py` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | pending |
-| U11 | `backend/apps/Webhook_Receiver/views.py` | modify | high | `implementer_agent` | opus | high | 66204 |  | pending |
-| U12 | `backend/apps/Webhook_Receiver/views.py` | modify | high | `implementer_agent` | opus | high | 66204 |  | pending |
-| U13 | `backend/apps/core/permissions.py` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | pending |
-| U14 | `backend/apps/Binance_Connector/services.py` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | pending |
-| U15 | `backend/apps/Binance_Connector/services.py` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | pending |
-| U16 | `backend/apps/Binance_Connector/views.py` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | pending |
-| U17 | `backend/config/settings_test.py` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | pending |
-| U18 | `docker/DockerFile` | modify | medium | `implementer_agent` | sonnet | medium | 10101 | yes | pending |
-| U4 | `docs/0_SYSTEM_OVERVIEW.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
-| U5 | `requirements.txt` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | pending |
-| U6 | `requirements-dev.txt` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | pending |
-| U7 | `backend/config/settings.py` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | pending |
-| U8 | `.github/workflows/codeql.yml` | create | medium | `implementer_agent` | sonnet | medium | 17087 |  | pending |
-| U9 | `docs/architecture/CORE_BLUEPRINT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
-| U10 | `docs/audits/AGENTS_UPSTREAM_FINDINGS.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
-| U19 | `.ruff.toml` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | pending |
-| U20 | `README.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
-| U21 | `docs/contracts/WEBHOOK_RECEIVER_CONTRACT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
-| U22 | `docs/contracts/BINANCE_CONNECTOR_CONTRACT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
-| U24 | `docs/contracts/CORE_CONTRACT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
-| U25 | `docs/architecture/WEBHOOK_RECEIVER_BLUEPRINT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
-| U26 | `docs/architecture/BINANCE_CONNECTOR_BLUEPRINT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
+| U3 | `.agents` | checkout | medium | `devops_agent` | haiku | low | 10101 |  | ✅ `bddbb35` |
+| U1 | `requirements.txt` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | ✅ `0655231` |
+| U2 | `requirements.txt` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | ✅ `d35de47` |
+| U27 | `requirements.txt` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | ✅ `8df6cfa` |
+| U23 | `backend/apps/Binance_Connector/services.py` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | ✅ `1848234` |
+| U11 | `backend/apps/Webhook_Receiver/views.py` | modify | high | `implementer_agent` | opus | high | 66204 |  | ✅ `9f0abb7` |
+| U12 | `backend/apps/Webhook_Receiver/views.py` | modify | high | `implementer_agent` | opus | high | 66204 |  | ✅ `958df82` |
+| U13 | `backend/apps/core/permissions.py` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | ✅ `d8e429c` |
+| U14 | `backend/apps/Binance_Connector/services.py` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | ✅ `4e2e4eb` |
+| U15 | `backend/apps/Binance_Connector/services.py` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | ✅ `2484971` |
+| U16 | `backend/apps/Binance_Connector/views.py` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | ✅ `a18eabf` |
+| U17 | `backend/config/settings_test.py` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | ✅ `140b880` |
+| U18 | `docker/DockerFile` | modify | medium | `implementer_agent` | sonnet | medium | 10101 | yes | ✅ `90117bb` |
+| U4 | `docs/0_SYSTEM_OVERVIEW.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | ✅ `c7a0fff` |
+| U5 | `requirements.txt` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | ✅ `abbeaeb` |
+| U6 | `requirements-dev.txt` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | ✅ `e82752e` |
+| U7 | `backend/config/settings.py` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | ✅ `4f80ac4` |
+| U8 | `.github/workflows/codeql.yml` | create | medium | `implementer_agent` | sonnet | medium | 17087 |  | ✅ `313cdd2` |
+| U9 | `docs/architecture/CORE_BLUEPRINT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | ✅ `f5897e2` |
+| U10 | `docs/audits/AGENTS_UPSTREAM_FINDINGS.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | ✅ `a8364a7` |
+| U19 | `.ruff.toml` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | ✅ `e89daab` |
+| U20 | `README.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | ✅ `c1419ff` |
+| U21 | `docs/contracts/WEBHOOK_RECEIVER_CONTRACT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | ✅ `2cfa06c` |
+| U22 | `docs/contracts/BINANCE_CONNECTOR_CONTRACT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | ✅ `481f9c9` |
+| U24 | `docs/contracts/CORE_CONTRACT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | ✅ `a34cf09` |
+| U25 | `docs/architecture/WEBHOOK_RECEIVER_BLUEPRINT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | ✅ `018fa52` |
+| U26 | `docs/architecture/BINANCE_CONNECTOR_BLUEPRINT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | ✅ `f8e7e97` |
 
 `Est. cost` comes from `.agents/config/unit_cost_estimates.json`: `modify/script/<risk>`,
 `modify/doc` and `create/script`. U11 and U12 use the gate tier (`opus`, `high`)

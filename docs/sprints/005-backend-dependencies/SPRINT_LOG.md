@@ -22,7 +22,8 @@ Unit status lives in `task_scope.md`.
 - [x] **Phase 3**: sprint opened with `session_state.py open-sprint --id 5`
 - [x] **Phase 4**: assignments and rule audit
 - [x] **Phase 5**: human approval, 2026-12-29
-- [ ] **Phases 6-8**: execution, gates, closeout
+- [x] **Phase 6**: 27 units landed, 2026-12-29
+- [ ] **Phases 7-8**: gates, closeout
 
 ---
 
@@ -32,6 +33,10 @@ Unit status lives in `task_scope.md`.
 | :--- | :--- | :--- |
 | `docs_freshness_check.py` warns `C4 Level 3 required for` whenever a container qualifies, without checking that the section exists, so roadmap item 5's done-criterion cannot be met from a host | Unit U10 drafts the upstream finding; the criterion is corrected at close | KI-005-1 |
 | Dependabot group PR #31 raises Django to `6.1.2`, which still carries the critical advisory `GHSA-c7wh-8726-4mmj` | Query OSV for the target version, not only for the current one, before accepting a bump | KI-005-2 |
+| `task_scope.md` marks a session suspension after U18, from estimates | Not suspended: `session_cost.py --bound` printed `OK context=300316 first_turn=81997 ratio=3.7`, below the 5x soft bound the mark exists to protect | KI-005-3 |
+| `check_fix_reproduces.py` counts no source in the U17 commit (`settings_test.py` matches the test-path pattern) and skips it | The failure on the parent (`True is not False`) and the pass were observed by hand before the commit | KI-005-4 |
+| The U12 constant `UNKNOWN_OUTCOME_MESSAGE` lives in `services.py`, not in the unit's subject | Landed in its own commit `253a4ec` before U12 | KI-005-5 |
+| `$TMPDIR` is shared by concurrent sessions, and another session overwrote a script there | Use the session scratchpad directory for scripts | KI-005-6 |
 
 ---
 
@@ -150,7 +155,7 @@ Example (do not uncomment):
 Closing the session state and certifying traceability.
 
 **Strategic Lock**: Sprint 005 open on `ai-sprint/005`; lock 1 closed by human approval on 2026-12-29.
-**Next Phase**: Phase 6 Execution
+**Next Phase**: Phase 7 Quality Gate
 
 <!-- A superseded Next Phase stays, reduced to one line naming what superseded it. -->
 
