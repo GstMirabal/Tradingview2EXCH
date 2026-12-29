@@ -10,7 +10,11 @@ RUN pip3 install --no-cache-dir -r requirements.txt \
 
 COPY backend/ backend/
 
-RUN chown -R appuser:appuser /opt/tradingview2exch
+# docker-compose mounts a named volume on `data/`. A new volume copies the owner of
+# the directory it covers; without one here it would belong to root, and appuser
+# could not write the SQLite database.
+RUN mkdir -p data \
+    && chown -R appuser:appuser /opt/tradingview2exch
 USER appuser
 
 EXPOSE 8000
