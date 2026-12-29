@@ -7,8 +7,10 @@ the plan's Work row; units that share a file never overlap in time.
 
 | # | File | Operation | Risk | Assignee | Model | Effort | Est. cost | Suspend after | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| U3 | `.agents` | checkout | medium | `devops_agent` | haiku | low | 10101 |  | pending |
 | U1 | `requirements.txt` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | pending |
 | U2 | `requirements.txt` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | pending |
+| U23 | `backend/apps/Binance_Connector/services.py` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | pending |
 | U11 | `backend/apps/Webhook_Receiver/views.py` | modify | high | `implementer_agent` | opus | high | 66204 |  | pending |
 | U12 | `backend/apps/Webhook_Receiver/views.py` | modify | high | `implementer_agent` | opus | high | 66204 |  | pending |
 | U13 | `backend/apps/core/permissions.py` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | pending |
@@ -17,7 +19,6 @@ the plan's Work row; units that share a file never overlap in time.
 | U16 | `backend/apps/Binance_Connector/views.py` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | pending |
 | U17 | `backend/config/settings_test.py` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | pending |
 | U18 | `docker/DockerFile` | modify | medium | `implementer_agent` | sonnet | medium | 10101 | yes | pending |
-| U3 | `.agents` | checkout | medium | `devops_agent` | haiku | low | 10101 |  | pending |
 | U4 | `docs/0_SYSTEM_OVERVIEW.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
 | U5 | `requirements.txt` | modify | medium | `implementer_agent` | sonnet | medium | 10101 |  | pending |
 | U6 | `requirements-dev.txt` | modify | low | `implementer_agent` | sonnet | medium | 4717 |  | pending |
@@ -29,7 +30,35 @@ the plan's Work row; units that share a file never overlap in time.
 | U20 | `README.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
 | U21 | `docs/contracts/WEBHOOK_RECEIVER_CONTRACT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
 | U22 | `docs/contracts/BINANCE_CONNECTOR_CONTRACT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
+| U24 | `docs/contracts/CORE_CONTRACT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
+| U25 | `docs/architecture/WEBHOOK_RECEIVER_BLUEPRINT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
+| U26 | `docs/architecture/BINANCE_CONNECTOR_BLUEPRINT.md` | modify | low | `doc_orchestrator` | sonnet | medium | 3753 |  | pending |
 
 `Est. cost` comes from `.agents/config/unit_cost_estimates.json`: `modify/script/<risk>`,
 `modify/doc` and `create/script`. U11 and U12 use the gate tier (`opus`, `high`)
 because they decide whether a real order is sent twice.
+
+## Audit rounds
+
+### Round 1
+
+Audited: `IMPLEMENTATION_PLAN.md` at `cb0bfb0` and the assignment files at `1b64791`
+(`git diff main..1b64791`). `check_task_scope.py --current-sprint` exit 0;
+`check_sprint_refs.py --current-sprint` exit 0 (skipped: sprint 5 predates 59).
+
+| Finding | Severity | Resolution in the plan |
+| :--- | :--- | :--- |
+| R1: Gate 1 replay has no `config.toml` | S1 | Verification row with `BASE_DIR`; environment proven in a clean clone |
+| R2: the U17 test would pass on the parent | S1 | U17 states how the test forces `LIVE_TRADING` |
+| R3: a lone surrogate still answers `500` | S2 | D11 |
+| R4: position of the retry claim unspecified | S2 | D6 |
+| R5: the staff endpoint reports an unknown outcome as rejected | S2 | D7, D10, U16, U23 |
+| R6: the staged pin would enter another commit | S2 | U3 runs first |
+| R7: four stale documents not listed | S2 | U9, U24, U25, U26 |
+| R8: stale `DEBUG` comment in `settings.py` | S2 | U7 |
+| R9: no code scanning if U8 is reverted | S2 | Abort criterion 3 |
+| R10: the D5 check cannot discriminate | S3 | D5 check replaced |
+| R11: failure must be `is None` | S3 | D9 |
+| R12: one criterion is only measurable after merge | S3 | Moved to a post-merge check |
+
+**Round result**: opened R1 S1, R2 S1, R3 S2, R4 S2, R5 S2, R6 S2, R7 S2, R8 S2, R9 S2, R10 S3, R11 S3, R12 S3; highest S1; next round 2

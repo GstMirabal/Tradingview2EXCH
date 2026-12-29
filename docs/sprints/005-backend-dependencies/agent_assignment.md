@@ -11,8 +11,10 @@ series; the `Assignee` column names which profile's ruleset governs each write.
 
 | # | Target | Operation | Mode | Assignee | Destination | Ruleset file |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| U3 | `.agents` | checkout | sequential / ruleset | `devops_agent` | N/A | `agents/devops_agent.md` |
 | U1 | `requirements.txt` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
 | U2 | `requirements.txt` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
+| U23 | `backend/apps/Binance_Connector/services.py` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
 | U11 | `backend/apps/Webhook_Receiver/views.py` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
 | U12 | `backend/apps/Webhook_Receiver/views.py` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
 | U13 | `backend/apps/core/permissions.py` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
@@ -21,7 +23,6 @@ series; the `Assignee` column names which profile's ruleset governs each write.
 | U16 | `backend/apps/Binance_Connector/views.py` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
 | U17 | `backend/config/settings_test.py` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
 | U18 | `docker/DockerFile` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
-| U3 | `.agents` | checkout | sequential / ruleset | `devops_agent` | N/A | `agents/devops_agent.md` |
 | U4 | `docs/0_SYSTEM_OVERVIEW.md` | modify | sequential / ruleset | `doc_orchestrator` | N/A | `agents/doc_orchestrator.md` |
 | U5 | `requirements.txt` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
 | U6 | `requirements-dev.txt` | modify | sequential / ruleset | `implementer_agent` | N/A | `agents/implementer_agent.md` |
@@ -33,6 +34,9 @@ series; the `Assignee` column names which profile's ruleset governs each write.
 | U20 | `README.md` | modify | sequential / ruleset | `doc_orchestrator` | N/A | `agents/doc_orchestrator.md` |
 | U21 | `docs/contracts/WEBHOOK_RECEIVER_CONTRACT.md` | modify | sequential / ruleset | `doc_orchestrator` | N/A | `agents/doc_orchestrator.md` |
 | U22 | `docs/contracts/BINANCE_CONNECTOR_CONTRACT.md` | modify | sequential / ruleset | `doc_orchestrator` | N/A | `agents/doc_orchestrator.md` |
+| U24 | `docs/contracts/CORE_CONTRACT.md` | modify | sequential / ruleset | `doc_orchestrator` | N/A | `agents/doc_orchestrator.md` |
+| U25 | `docs/architecture/WEBHOOK_RECEIVER_BLUEPRINT.md` | modify | sequential / ruleset | `doc_orchestrator` | N/A | `agents/doc_orchestrator.md` |
+| U26 | `docs/architecture/BINANCE_CONNECTOR_BLUEPRINT.md` | modify | sequential / ruleset | `doc_orchestrator` | N/A | `agents/doc_orchestrator.md` |
 
 ## Candidates
 
