@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .serializers import BinanceParamsSerializer
-from .services import binance_service
+from .services import UNKNOWN_OUTCOME_MESSAGE, binance_service, outcome_is_unknown
 
 logger = logging.getLogger('project')
 
@@ -61,6 +61,7 @@ class BinanceParamsView(APIView):
             200: 'Operation completed successfully',
             400: 'Bad Request',
             500: 'Internal Server Error',
+            504: 'Order outcome unknown; reconcile before resubmitting',
         },
         operation_id='Binance Params',
     )
@@ -72,7 +73,8 @@ class BinanceParamsView(APIView):
 
         Returns:
             200 with the Binance response on success, 400 on invalid payload
-            or a Binance client error, 500 on an unexpected failure.
+            or a refused order, 504 when the order may have executed, 500 on
+            an unexpected failure.
         """
         serializer = BinanceParamsSerializer(data=request.data)
         if not serializer.is_valid():
@@ -91,13 +93,19 @@ class BinanceParamsView(APIView):
                 {'message': 'Order processed successfully', 'response': response},
                 status=status.HTTP_200_OK,
             )
-        except ClientError as e:
-            return Response(
-                {'error': f'Binance Client Error: {e.error_message}'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
         # API boundary: never leak a 500 traceback, always log + respond JSON.
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
+            if outcome_is_unknown(e):
+                logger.exception('Order outcome unknown, reconcile before resubmitting')
+                return Response(
+                    {'error': UNKNOWN_OUTCOME_MESSAGE},
+                    status=status.HTTP_504_GATEWAY_TIMEOUT,
+                )
+            if isinstance(e, ClientError):
+                return Response(
+                    {'error': f'Binance Client Error: {e.error_message}'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             logger.exception('Internal server error')
             return Response(
                 {'error': 'Internal server error.'},
@@ -112,7 +120,10 @@ class BinanceStatusView(APIView):
 
     @swagger_auto_schema(
         operation_description='Check Binance system status and account assets',
-        responses={200: 'Status retrieved successfully'},
+        responses={
+            200: 'Status retrieved successfully',
+            503: 'At least one check failed; its field is null',
+        },
         operation_id='Binance Status',
     )
     def get(self, request: Request) -> Response:
@@ -122,12 +133,18 @@ class BinanceStatusView(APIView):
             request: The incoming DRF request.
 
         Returns:
-            200 with the combined system status and user assets payload.
+            200 with the combined system status and user assets payload, or
+            503 with the same shape when a check failed and its field is null.
         """
+        payload = {
+            'system_status': binance_service.get_system_status(),
+            'user_assets': binance_service.get_user_assets(),
+        }
+        # `is None`, not falsiness: an empty asset list is a valid answer.
+        failed = any(value is None for value in payload.values())
         return Response(
-            {
-                'system_status': binance_service.get_system_status(),
-                'user_assets': binance_service.get_user_assets(),
-            },
-            status=status.HTTP_200_OK,
+            payload,
+            status=status.HTTP_503_SERVICE_UNAVAILABLE
+            if failed
+            else status.HTTP_200_OK,
         )

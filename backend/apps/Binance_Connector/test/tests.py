@@ -211,6 +211,21 @@ class BinanceParamsViewTests(APITestCase):
         response = self.client.post(self.url, self.valid_payload, format='json')
         self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+    def test_staff_unknown_outcome_returns_504(self) -> None:
+        """An order that may have executed must not read as refused."""
+        self.client.login(username='staffuser', password='TestPassword123!')
+        for error in (
+            ClientError(400, -1007, 'Timeout', None),
+            requests.ReadTimeout('no answer'),
+        ):
+            with (
+                self.subTest(error=repr(error)),
+                patch('binance.spot.Spot.new_order_test', side_effect=error),
+            ):
+                response = self.client.post(self.url, self.valid_payload, format='json')
+                self.assertEqual(response.status_code, status.HTTP_504_GATEWAY_TIMEOUT)
+                self.assertIn('reconcile', response.data['error'])
+
 
 class BinanceStatusViewTests(APITestCase):
     """Tests for BinanceStatusView."""
@@ -248,6 +263,38 @@ class BinanceStatusViewTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['system_status'], {'status': 0})
         self.assertEqual(response.data['user_assets'], {'assets': []})
+
+    def test_status_outage_returns_503(self) -> None:
+        """A failed check answers 503 and says which half failed."""
+        self.client.login(username='staffuser', password='TestPassword123!')
+        for system_status, user_assets in (
+            (None, []),
+            ({'status': 0}, None),
+            (None, None),
+        ):
+            with (
+                self.subTest(system_status=system_status, user_assets=user_assets),
+                patch('apps.Binance_Connector.views.binance_service') as service,
+            ):
+                service.get_system_status.return_value = system_status
+                service.get_user_assets.return_value = user_assets
+                response = self.client.get(self.url)
+                self.assertEqual(
+                    response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE
+                )
+                self.assertEqual(
+                    response.data,
+                    {'system_status': system_status, 'user_assets': user_assets},
+                )
+
+    def test_empty_account_is_not_an_outage(self) -> None:
+        """An empty asset list is a successful answer."""
+        self.client.login(username='staffuser', password='TestPassword123!')
+        with patch('apps.Binance_Connector.views.binance_service') as service:
+            service.get_system_status.return_value = {'status': 0}
+            service.get_user_assets.return_value = []
+            response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
 
 class OutcomeIsUnknownTests(SimpleTestCase):
