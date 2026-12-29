@@ -67,4 +67,4 @@ Data model (summary only):
 | `new_order_test` vs `new_order` | Binance SDK's dry-run order-validation call vs. its live order-placement call; selected by `settings.BINANCE_LIVE_TRADING`. |
 
 ---
-*A module without a ratified Blueprint cannot enter Execution (agents.md §0). C4 Level 3 not required — with fewer than 5 containers under `backend/apps/` only the one with the highest density qualifies (`rules/documentation_standard.md §2.1` point 6), and that is `core`.*
+*A module without a ratified Blueprint cannot enter Execution (agents.md §0). C4 Level 3 not required — with fewer than 5 containers under `backend/apps/` only the one with the highest density qualifies (`rules/documentation_standard.md §2.1` point 6), and since Sprint #005 that is `Webhook_Receiver`.*

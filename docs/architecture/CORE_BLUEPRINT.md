@@ -69,4 +69,4 @@ No ADR is currently on file for this module.
 | `config` | Module-level TOML-backed dict exposed by `backend/config/settings.py`, read via `config['section'].get('KEY')`. |
 
 ---
-*A module without a ratified Blueprint cannot enter Execution (agents.md §0). C4 Level 3 is required: with fewer than 5 containers under `backend/apps/`, the one with the highest density always qualifies (`rules/documentation_standard.md §2.1` point 6), and that is `core`.*
+*A module without a ratified Blueprint cannot enter Execution (agents.md §0). The C4 Level 3 section dates from when `core` was the densest container under `backend/apps/`. Since Sprint #005 that is `Webhook_Receiver`, so the section is optional here.*

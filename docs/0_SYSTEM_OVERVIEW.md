@@ -33,7 +33,7 @@ Tradingview2EXCH is a **backend-only Django trading webhook relay**. It receives
 | Containerization | `docker/DockerFile`, `docker-compose.yml` | Runtime packaging for the backend (and its datastore, per compose services). |
 | Runtime config | `config.toml` (root) | App-level runtime configuration, distinct from Django settings. |
 
-Component-level (Level 3) detail exists for `backend/core` only, in `docs/architecture/CORE_BLUEPRINT.md`: `backend/apps/` holds 3 containers, and below 5 the one with the highest density always qualifies (`rules/documentation_standard.md §2.1` point 6).
+Component-level (Level 3) detail exists for `backend/Webhook_Receiver` and `backend/core`, in their blueprints. `backend/apps/` holds 3 containers, and below 5 the one with the highest density always qualifies (`rules/documentation_standard.md §2.1` point 6): `core` until Sprint #005, `Webhook_Receiver` since.
 
 All three carry a ratified blueprint in `docs/architecture/`. Each was checked against the knowledge graph in Sprint #003 and every path, symbol and route it declares was confirmed to exist.
 

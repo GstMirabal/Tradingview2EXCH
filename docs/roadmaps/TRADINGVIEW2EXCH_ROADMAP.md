@@ -36,6 +36,6 @@ Ordered by risk. Each item names its source and its done-criterion.
 | 6 | Reduce nesting in the 13 functions that `quality_audit.py backend/apps` reports: 2 in `services.py`, 11 in test code | Sprint #005 KI-005-7 | `python3 .agents/scripts/quality_audit.py backend/apps` exits 0 |
 
 Removed in Sprint #005: the tooling and runtime bumps and the
-`pythonjsonlogger` import are done. The C4 Level 3 section is written, but
+`pythonjsonlogger` import are done. The C4 Level 3 sections of `core` and `Webhook_Receiver` are written, but
 `docs-freshness-check` prints its `WARN` whether or not the section exists; the
 defect is drafted for the framework in `docs/audits/AGENTS_UPSTREAM_FINDINGS.md`.
