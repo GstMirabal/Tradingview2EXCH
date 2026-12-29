@@ -31,6 +31,19 @@ Contracts (formal interfaces this module exposes):
 | :--- | :--- | :--- |
 | `POST /webhook-receiver/webhook/` (`WebhookReceivedView`) | REST | `docs/contracts/WEBHOOK_RECEIVER_CONTRACT.md` |
 
+### C4 Level 3 — Component
+
+| Component | Defined in | Responsibility | Uses | Used by |
+| :--- | :--- | :--- | :--- | :--- |
+| `WebhookReceivedView.post` | `views.py` | Runs one alert from request to response, and calls the exchange outside any transaction | `_find_alert`, `WebhookSerializer`, `_persist_alert`, `binance_service.execute_order`, `_record_outcome`, `_failed_order_response` | `urls.py` |
+| `_find_alert` | `views.py` | Looks up the stored alert by `order_id`, in the form it is stored | `Webhook` | `post` |
+| `_persist_alert` | `views.py` | Commits the alert as `PENDING` before the exchange is called | `_claim_retry`, `WebhookSerializer` | `post` |
+| `_claim_retry` | `views.py` | Lets one request move a `REJECTED` alert to `PENDING` | `Webhook` | `_persist_alert` |
+| `_record_outcome` | `views.py` | Stores the outcome, or logs it when the database refuses it | `Webhook` | `post`, `_failed_order_response` |
+| `_failed_order_response` | `views.py` | Maps an exchange error to a stored status and an HTTP response | `outcome_is_unknown`, `_record_outcome` | `post` |
+| `WebhookSerializer` | `serializers.py` | Validates the payload and the exchange name | `Webhook` | `post`, `_persist_alert` |
+| `Webhook` | `models.py` | One row per alert, with its `execution_status` | none | every component above |
+
 Data model (summary only):
 - `Webhook`: one persisted raw TradingView alert — `symbol`, `exchange`, `time` (`DateTimeField`, `db_index=True`), `interval` (`DecimalField`), `size` (`DecimalField`), `side` (`CharField`), `price` (`DecimalField`), `order_id` (`CharField`, `unique=True`), `market_position` (`DecimalField`), `market_prev_position` (`DecimalField`), `type` (`CharField`).
 
@@ -66,4 +79,4 @@ Data model (summary only):
 | Alert | A single TradingView-originated payload describing a trade signal (symbol/side/size/price/etc.). |
 
 ---
-*A module without a ratified Blueprint cannot enter Execution (agents.md §0). C4 Level 3 not required — with fewer than 5 containers under `backend/apps/` only the one with the highest density qualifies (`rules/documentation_standard.md §2.1` point 6), and that is `core`.*
+*A module without a ratified Blueprint cannot enter Execution (agents.md §0). C4 Level 3 is required: with fewer than 5 containers under `backend/apps/`, the one with the highest density always qualifies (`rules/documentation_standard.md §2.1` point 6), and since Sprint #005 that is `Webhook_Receiver`.*
